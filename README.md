@@ -1,26 +1,21 @@
 # Spinning Pivot Pendulum Simulator
 
-Interactive 3D web simulation of a pendulum whose attachment point spins in a horizontal circle of radius `r` at angular velocity `ω`. The rope of length `l` allows slack (unilateral constraint).
+Interactive 3D web simulation of a pendulum whose attachment point spins in a horizontal circle of radius `r` at angular velocity `ω`. The rope of length `l` is modeled as a multi-segment chain that allows slack.
 
 ## Architecture
 
-- **Backend** (Python / FastAPI): Numerical integration of the equations of motion using SciPy's `solve_ivp` with the BDF method (handles stiff springs well).
-- Rope modeled as a stiff spring + damper that only activates when the distance from mass to pivot exceeds `l`. This approximates a steel cable while permitting slack.
-- Mass is a point mass. Each timestep also returns an **orientation** unit vector (rope direction when taut, velocity direction when slack) so you can align a display model with the bob.
-- **Frontend** (Three.js): Web page to set initial conditions and parameters (including mass), then animate the resulting trajectory in 3D with orbit controls, trail, and taut/slack visual feedback.
+- **Backend** (Python / FastAPI + SciPy BDF): Multi-segment rope consisting of intermediate particles connected by stiff unilateral springs. Intermediate particles have mass corresponding to a 1/4" steel cable (~0.164 kg/m). The bob is a point mass.
+- Each timestep returns an **orientation** unit vector for the bob (direction up the last segment when taut).
+- **Frontend** (Three.js): Sets parameters including initial position (clamped so distance from pivot ≤ `l`), then animates the trajectory with a polyline rope, orbit controls, trail, and taut/slack coloring.
 
-All user-facing units are metric. Angular velocity is entered and displayed in **deg/s** (converted to rad/s for the physics).
-
-The initial position of the point-mass is always directly below the pivot at distance `l` (pivot starts at `(r, 0, 0)`, so mass starts at `(r, 0, -l)`). This is not user-configurable.
+All user-facing units are metric. Angular velocity is entered in **deg/s**.
 
 ## 3D Models
 
-Place these files in the `static/` directory (they are gitignored):
+Place in `static/` (gitignored):
 
-- `aircraft.glb` — used for the spinning pivot. Oriented along the circular path with coordinated-turn bank angle φ = arctan(v² / (g r)).
-- `pj.glb` — used for the point-mass bob. Inherits the simulation orientation vector.
-
-If the models are missing, simple spheres are used as fallbacks. Adjust the scale factors in `static/index.html` if your models are the wrong size.
+- `aircraft.glb` — spinning pivot. Heading follows the circle; bank angle φ = arctan(v² / (g r)) for a coordinated turn.
+- `pj.glb` — bob. Inherits the simulation orientation.
 
 ## Run (conda)
 
@@ -30,7 +25,7 @@ conda activate spinning-pendulum
 python app.py
 ```
 
-Open http://localhost:8000 in a browser.
+Open http://localhost:8000.
 
 ## Parameters (metric)
 
@@ -39,21 +34,14 @@ Open http://localhost:8000 in a browser.
 | Pivot radius `r` | m | 100 |
 | Angular velocity `ω` | deg/s | 60 |
 | Rope length `l` | m | 182.88 (600 ft) |
-| Gravity `g` | m/s² | 9.81 (1 g) |
+| Segments | count | 5 (minimum) |
+| Gravity `g` | m/s² | 9.81 |
 | Mass `m` | kg | 90 |
-| Spring stiffness `k` | N/m | 50000 |
+| Stiffness `k` | N/m | 50000 |
 | Damping `c` | N·s/m | 50 |
+| Initial position | m | (100, 0, -182.88) — clamped to ≤ l |
 | Initial velocity | m/s | (0, 10, 0) |
 
-Initial position is fixed at `(r, 0, -l)`.
+Cable linear density ≈ 0.164 kg/m is used to set intermediate particle masses.
 
-The JSON response includes `orientations` (list of unit vectors) and `velocities` for each time step, plus `params.mass`.
-
-## Extensions
-
-- **Multi-segment rope**: Extend the state vector to N intermediate particles connected by stiff springs. Or switch to PyBullet / MuJoCo for rigid-body segments with spherical joints (fixed length) or distance constraints.
-- **PyBullet version**: Create a chain of small rigid bodies linked by point-to-point constraints; drive the top body in a circle. For slack, use a unilateral distance limit or soft constraint.
-- **Higher fidelity**: Implicit integrators, event detection for taut/slack transitions, or full multibody dynamics.
-- **Visualization**: Export to Blender for offline high-quality rendering; or use Plotly / Bokeh for simpler 3D if preferred.
-
-The current single-segment spring model is stable for the demonstrated stiffness values thanks to BDF.
+The JSON includes `particles` (positions of all intermediate points + bob), `orientations`, and `params`.
