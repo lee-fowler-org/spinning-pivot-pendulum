@@ -5,10 +5,11 @@
 <title>Spinning Pivot Pendulum Simulator</title>
 <style>
 body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; display: flex; height: 100vh; }
-#controls { width: 320px; padding: 16px; background: #1a1a1a; overflow-y: auto; border-right: 1px solid #333; }
+#controls { width: 340px; padding: 16px; background: #1a1a1a; overflow-y: auto; border-right: 1px solid #333; }
 #viewport { flex: 1; position: relative; }
 #canvas-container { width: 100%; height: 100%; }
 label { display: block; margin: 8px 0 2px; font-size: 0.9em; }
+.unit { color: #888; font-weight: normal; font-size: 0.85em; }
 input { width: 100%; padding: 6px; box-sizing: border-box; background: #222; color: #eee; border: 1px solid #444; border-radius: 4px; }
 button { margin-top: 12px; padding: 10px 16px; background: #0a7; color: white; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-weight: bold; }
 button:hover { background: #0b8; }
@@ -25,22 +26,22 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
 <body>
 <div id="controls">
   <h1>Spinning Pivot Pendulum</h1>
-  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Rope allows slack.</p>
-  <label>Pivot radius r</label><input id="r" type="number" step="0.1" value="1.0">
-  <label>Angular velocity ω (rad/s)</label><input id="omega" type="number" step="0.1" value="2.0">
-  <label>Rope length l</label><input id="length" type="number" step="0.1" value="2.0">
-  <label>Gravity g</label><input id="g" type="number" step="0.1" value="9.81">
-  <label>Mass m</label><input id="mass" type="number" step="0.1" value="1.0">
-  <label>Spring stiffness k (for taut rope)</label><input id="stiffness" type="number" step="1000" value="50000">
-  <label>Damping c</label><input id="damping" type="number" step="1" value="50">
-  <label>Initial mass position (x, y, z)</label>
-  <div class="row"><input id="x0" type="number" step="0.1" value="0.5"><input id="y0" type="number" step="0.1" value="0"><input id="z0" type="number" step="0.1" value="-1.5"></div>
-  <label>Initial velocity (vx, vy, vz)</label>
-  <div class="row"><input id="vx0" type="number" step="0.1" value="0"><input id="vy0" type="number" step="0.1" value="1"><input id="vz0" type="number" step="0.1" value="0"></div>
-  <label>Simulation duration (s)</label><input id="t_end" type="number" step="1" value="15">
-  <label>Time points</label><input id="n_points" type="number" step="100" value="800">
+  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Rope allows slack. All units metric.</p>
+  <label>Pivot radius r <span class="unit">(m)</span></label><input id="r" type="number" step="1" value="100">
+  <label>Angular velocity ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="1" value="60">
+  <label>Rope length l <span class="unit">(m)</span></label><input id="length" type="number" step="0.1" value="182.88">
+  <label>Gravity g <span class="unit">(m/s²)</span></label><input id="g" type="number" step="0.01" value="9.81">
+  <label>Mass m <span class="unit">(kg)</span></label><input id="mass" type="number" step="1" value="90">
+  <label>Spring stiffness k <span class="unit">(N/m)</span></label><input id="stiffness" type="number" step="1000" value="50000">
+  <label>Damping c <span class="unit">(N·s/m)</span></label><input id="damping" type="number" step="1" value="50">
+  <label>Initial mass position (x, y, z) <span class="unit">(m)</span></label>
+  <div class="row"><input id="x0" type="number" step="1" value="50"><input id="y0" type="number" step="1" value="0"><input id="z0" type="number" step="1" value="-100"></div>
+  <label>Initial velocity (vx, vy, vz) <span class="unit">(m/s)</span></label>
+  <div class="row"><input id="vx0" type="number" step="0.1" value="0"><input id="vy0" type="number" step="0.1" value="10"><input id="vz0" type="number" step="0.1" value="0"></div>
+  <label>Simulation duration <span class="unit">(s)</span></label><input id="t_end" type="number" step="1" value="30">
+  <label>Time points <span class="unit">(count)</span></label><input id="n_points" type="number" step="100" value="1200">
   <button id="run">Simulate & Animate</button>
-  <div id="status">Set parameters and click Simulate.</div>
+  <div id="status">Set parameters and click Simulate. Defaults: r=100 m, ω=60 deg/s, l=600 ft≈182.88 m, g=1 g, m=90 kg.</div>
 </div>
 <div id="viewport">
   <div id="canvas-container"></div>
@@ -61,38 +62,39 @@ let playing = false;
 function initThree() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x111111);
-  camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 100);
-  camera.position.set(4, 4, 4);
+  camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 1, 5000);
+  camera.position.set(400, 300, 400);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
   container.appendChild(renderer.domElement);
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.target.set(0, -50, 0);
 
   // lights
   scene.add(new THREE.AmbientLight(0x404040));
   const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-  dir.position.set(5, 10, 7);
+  dir.position.set(200, 400, 300);
   scene.add(dir);
 
-  // grid
-  const grid = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
-  grid.position.y = -3;
+  // grid scaled for large scene
+  const grid = new THREE.GridHelper(400, 20, 0x444444, 0x222222);
+  grid.position.y = -200;
   scene.add(grid);
 
   // axes
-  scene.add(new THREE.AxesHelper(2));
+  scene.add(new THREE.AxesHelper(50));
 
   // pivot (small white sphere)
   pivotMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.08, 16, 16),
+    new THREE.SphereGeometry(2, 16, 16),
     new THREE.MeshBasicMaterial({ color: 0xffffff })
   );
   scene.add(pivotMesh);
 
-  // mass (red bob) - orientation available in data.orientations for custom models
+  // mass (red bob)
   massMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.15, 24, 24),
+    new THREE.SphereGeometry(4, 24, 24),
     new THREE.MeshPhongMaterial({ color: 0xff3333 })
   );
   scene.add(massMesh);
@@ -125,7 +127,7 @@ function animate() {
   if (playing && animationData) {
     const elapsed = (performance.now() - animStart) / 1000;
     const tMax = animationData.times[animationData.times.length - 1];
-    let t = elapsed % (tMax + 0.5); // loop with small pause
+    let t = elapsed % (tMax + 0.5);
     if (t > tMax) t = tMax;
     updateFrame(t);
   }
@@ -134,7 +136,6 @@ function animate() {
 
 function updateFrame(t) {
   const data = animationData;
-  // find index
   let i = 0;
   while (i < data.times.length - 1 && data.times[i + 1] < t) i++;
   const alpha = (i < data.times.length - 1) ? (t - data.times[i]) / (data.times[i+1] - data.times[i]) : 0;
@@ -149,14 +150,11 @@ function updateFrame(t) {
   const my = pM[1] + alpha * (pM2[1] - pM[1]);
   const mz = pM[2] + alpha * (pM2[2] - pM[2]);
 
-  pivotMesh.position.set(px, pz, -py); // y-up in three, our z is up -> map (x,z,-y)
+  pivotMesh.position.set(px, pz, -py);
   massMesh.position.set(mx, mz, -my);
 
-  // Apply orientation if available (for non-spherical display models)
   if (data.orientations && data.orientations[i]) {
     const o = data.orientations[i];
-    // Simple look-at style: orient mesh so its local +Y points along the orientation vector
-    // (map orientation the same way as positions)
     const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
     massMesh.lookAt(massMesh.position.clone().add(dir));
   }
@@ -170,7 +168,6 @@ function updateFrame(t) {
   const taut = dist > data.params.length * 0.99;
   ropeLine.material.color.set(taut ? 0xffaa00 : 0x666666);
 
-  // update trail
   const trailPos = [];
   for (let j = 0; j <= i; j++) {
     const m = data.mass[j];
@@ -179,16 +176,19 @@ function updateFrame(t) {
   trail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(trailPos, 3));
   trail.geometry.attributes.position.needsUpdate = true;
 
-  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(3)} | ${taut ? 'TAUT' : 'SLACK'} | m=${data.params.mass}`;
+  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(1)} m | ${taut ? 'TAUT' : 'SLACK'} | m=${data.params.mass} kg`;
 }
 
 async function runSimulation() {
   runBtn.disabled = true;
   statusEl.textContent = 'Running simulation...';
   playing = false;
+  // Convert ω from deg/s to rad/s for the backend
+  const omegaDeg = parseFloat(document.getElementById('omega').value);
+  const omegaRad = omegaDeg * Math.PI / 180;
   const params = {
     r: parseFloat(document.getElementById('r').value),
-    omega: parseFloat(document.getElementById('omega').value),
+    omega: omegaRad,
     length: parseFloat(document.getElementById('length').value),
     g: parseFloat(document.getElementById('g').value),
     mass: parseFloat(document.getElementById('mass').value),
@@ -211,7 +211,7 @@ async function runSimulation() {
     });
     if (!resp.ok) throw new Error(await resp.text());
     animationData = await resp.json();
-    statusEl.textContent = `Simulation complete. ${animationData.times.length} frames. Playing...`;
+    statusEl.textContent = `Simulation complete. ${animationData.times.length} frames. Playing... (ω=${omegaDeg} deg/s)`;
     animStart = performance.now();
     playing = true;
   } catch (e) {
