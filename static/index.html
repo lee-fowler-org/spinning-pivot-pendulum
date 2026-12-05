@@ -22,11 +22,12 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
 <div id="controls">
   <h1>Spinning Pivot Pendulum</h1>
-  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Rope allows slack. All units metric.</p>
+  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Rope allows slack. All units metric.<br>Place aircraft.glb and pj.glb in the static/ folder.</p>
   <label>Pivot radius r <span class="unit">(m)</span></label><input id="r" type="number" step="1" value="100">
   <label>Angular velocity ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="1" value="60">
   <label>Rope length l <span class="unit">(m)</span></label><input id="length" type="number" step="0.1" value="182.88">
@@ -54,10 +55,50 @@ const statusEl = document.getElementById('status');
 const runBtn = document.getElementById('run');
 
 let scene, camera, renderer, controls;
-let pivotMesh, massMesh, ropeLine, trail;
+let aircraftModel = null;  // pivot
+let pjModel = null;        // mass
+let ropeLine, trail;
 let animationData = null;
 let animStart = 0;
 let playing = false;
+let currentR = 100, currentOmega = 0, currentG = 9.81;
+
+const loader = new THREE.GLTFLoader();
+
+function loadModels() {
+  // Aircraft for pivot
+  loader.load('/static/aircraft.glb', (gltf) => {
+    aircraftModel = gltf.scene;
+    aircraftModel.scale.set(5, 5, 5); // adjust scale as needed for your model
+    aircraftModel.traverse(c => { if (c.isMesh) c.castShadow = true; });
+    scene.add(aircraftModel);
+    statusEl.textContent += ' Aircraft model loaded.';
+  }, undefined, (err) => {
+    console.warn('Failed to load aircraft.glb', err);
+    // fallback sphere
+    aircraftModel = new THREE.Mesh(
+      new THREE.SphereGeometry(3, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    scene.add(aircraftModel);
+  });
+
+  // PJ for mass
+  loader.load('/static/pj.glb', (gltf) => {
+    pjModel = gltf.scene;
+    pjModel.scale.set(3, 3, 3); // adjust scale as needed
+    pjModel.traverse(c => { if (c.isMesh) c.castShadow = true; });
+    scene.add(pjModel);
+    statusEl.textContent += ' PJ model loaded.';
+  }, undefined, (err) => {
+    console.warn('Failed to load pj.glb', err);
+    pjModel = new THREE.Mesh(
+      new THREE.SphereGeometry(4, 24, 24),
+      new THREE.MeshPhongMaterial({ color: 0xff3333 })
+    );
+    scene.add(pjModel);
+  });
+}
 
 function initThree() {
   scene = new THREE.Scene();
@@ -66,6 +107,7 @@ function initThree() {
   camera.position.set(400, 300, 400);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -75,29 +117,16 @@ function initThree() {
   scene.add(new THREE.AmbientLight(0x404040));
   const dir = new THREE.DirectionalLight(0xffffff, 0.8);
   dir.position.set(200, 400, 300);
+  dir.castShadow = true;
   scene.add(dir);
 
-  // grid scaled for large scene
+  // grid
   const grid = new THREE.GridHelper(400, 20, 0x444444, 0x222222);
   grid.position.y = -200;
   scene.add(grid);
 
   // axes
   scene.add(new THREE.AxesHelper(50));
-
-  // pivot (small white sphere)
-  pivotMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(2, 16, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
-  );
-  scene.add(pivotMesh);
-
-  // mass (red bob)
-  massMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(4, 24, 24),
-    new THREE.MeshPhongMaterial({ color: 0xff3333 })
-  );
-  scene.add(massMesh);
 
   // rope
   const ropeGeom = new THREE.BufferGeometry();
@@ -111,6 +140,7 @@ function initThree() {
   trail = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.6 }));
   scene.add(trail);
 
+  loadModels();
   window.addEventListener('resize', onResize);
   animate();
 }
@@ -150,18 +180,57 @@ function updateFrame(t) {
   const my = pM[1] + alpha * (pM2[1] - pM[1]);
   const mz = pM[2] + alpha * (pM2[2] - pM[2]);
 
-  pivotMesh.position.set(px, pz, -py);
-  massMesh.position.set(mx, mz, -my);
+  // Three.js y-up mapping: our (x, y, z-up) -> (x, z, -y)
+  const threePx = px, threePy = pz, threePz = -py;
+  const threeMx = mx, threeMy = mz, threeMz = -my;
 
-  if (data.orientations && data.orientations[i]) {
-    const o = data.orientations[i];
-    const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
-    massMesh.lookAt(massMesh.position.clone().add(dir));
+  if (aircraftModel) {
+    aircraftModel.position.set(threePx, threePy, threePz);
+
+    // Coordinated turn orientation
+    // θ = ω * t (use current time)
+    const theta = currentOmega * t;
+    // Forward direction (tangent): (-sin θ, cos θ, 0) in our coords
+    const fwdX = -Math.sin(theta);
+    const fwdY = Math.cos(theta);
+    const fwdZ = 0;
+    // Map to Three: (fwdX, fwdZ, -fwdY)
+    const threeFwd = new THREE.Vector3(fwdX, fwdZ, -fwdY).normalize();
+
+    // Bank angle φ = arctan(v² / (g r)) = arctan(ω² r / g)
+    const v = Math.abs(currentOmega) * currentR;
+    const phi = Math.atan2(v * v, currentG * currentR); // positive magnitude
+    const bankSign = currentOmega >= 0 ? -1 : 1; // bank into the turn (adjust sign if needed)
+    const bank = bankSign * phi;
+
+    // Build orientation: look along forward, then bank around forward axis
+    const up = new THREE.Vector3(0, 1, 0);
+    const quat = new THREE.Quaternion();
+    // First align +Z (or model forward) to threeFwd. Assume model forward is +Z or +X; we use lookAt style.
+    // Use matrix to set heading + bank
+    const headingQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), threeFwd);
+    const bankQuat = new THREE.Quaternion().setFromAxisAngle(threeFwd, bank);
+    aircraftModel.quaternion.copy(bankQuat).multiply(headingQuat);
+    // Note: if your aircraft.glb forward axis is different, you may need to pre-rotate it.
+  }
+
+  if (pjModel) {
+    pjModel.position.set(threeMx, threeMy, threeMz);
+    if (data.orientations && data.orientations[i]) {
+      const o = data.orientations[i];
+      // our orientation (ox, oy, oz) -> Three (ox, oz, -oy)
+      const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
+      // Align model so its local +Y or +Z points along dir. Using lookAt for simplicity.
+      const target = pjModel.position.clone().add(dir);
+      pjModel.lookAt(target);
+      // Optional extra rotation if model orientation is off
+      // pjModel.rotateX(Math.PI / 2);
+    }
   }
 
   const positions = ropeLine.geometry.attributes.position.array;
-  positions[0] = px; positions[1] = pz; positions[2] = -py;
-  positions[3] = mx; positions[4] = mz; positions[5] = -my;
+  positions[0] = threePx; positions[1] = threePy; positions[2] = threePz;
+  positions[3] = threeMx; positions[4] = threeMy; positions[5] = threeMz;
   ropeLine.geometry.attributes.position.needsUpdate = true;
 
   const dist = Math.hypot(mx-px, my-py, mz-pz);
@@ -183,14 +252,16 @@ async function runSimulation() {
   runBtn.disabled = true;
   statusEl.textContent = 'Running simulation...';
   playing = false;
-  // Convert ω from deg/s to rad/s for the backend
   const omegaDeg = parseFloat(document.getElementById('omega').value);
   const omegaRad = omegaDeg * Math.PI / 180;
+  currentR = parseFloat(document.getElementById('r').value);
+  currentOmega = omegaRad;
+  currentG = parseFloat(document.getElementById('g').value);
   const params = {
-    r: parseFloat(document.getElementById('r').value),
+    r: currentR,
     omega: omegaRad,
     length: parseFloat(document.getElementById('length').value),
-    g: parseFloat(document.getElementById('g').value),
+    g: currentG,
     mass: parseFloat(document.getElementById('mass').value),
     stiffness: parseFloat(document.getElementById('stiffness').value),
     damping: parseFloat(document.getElementById('damping').value),
