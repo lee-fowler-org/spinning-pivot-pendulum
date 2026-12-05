@@ -115,21 +115,19 @@ function setSteadyStateInitial() {
   const phi = Math.atan2(v * v, g * r); // positive
 
   // At t=0, aircraft at (r, 0, rz)
-  // Local down in aircraft frame is banked inward by phi
-  // Inward radial direction at t=0 is -x
+  // Place bob on the same side of the circle (outward relative to turn center)
+  // so it does not cross the origin for long cables.
   const sinPhi = Math.sin(phi);
   const cosPhi = Math.cos(phi);
 
-  // Bob position: aircraft + l * down_vector
-  // down_vector = (-sinPhi, 0, -cosPhi)  (inward and down)
-  const x0 = r - length * sinPhi;
+  // Bob position: aircraft + l * down_vector (outward and down)
+  const x0 = r + length * sinPhi;
   const y0 = 0;
   const z0 = rz - length * cosPhi;
 
   // Horizontal radius of bob
   const R_bob = Math.hypot(x0, y0);
   // Velocity matching angular rate ω (tangential)
-  // At t=0, +y direction for positive ω
   const speed = Math.abs(omega) * R_bob;
   const vx0 = 0;
   const vy0 = (omega >= 0 ? 1 : -1) * speed;
