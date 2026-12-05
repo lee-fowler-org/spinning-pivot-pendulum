@@ -5,7 +5,7 @@
 <title>Spinning Pivot Pendulum Simulator</title>
 <style>
 body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; display: flex; height: 100vh; }
-#controls { width: 340px; padding: 16px; background: #1a1a1a; overflow-y: auto; border-right: 1px solid #333; }
+#controls { width: 360px; padding: 16px; background: #1a1a1a; overflow-y: auto; border-right: 1px solid #333; }
 #viewport { flex: 1; position: relative; }
 #canvas-container { width: 100%; height: 100%; }
 label { display: block; margin: 8px 0 2px; font-size: 0.9em; }
@@ -27,20 +27,23 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
 <body>
 <div id="controls">
   <h1>Spinning Pivot Pendulum</h1>
-  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Rope allows slack. All units metric.<br>Place aircraft.glb and pj.glb in the static/ folder.<br>Initial mass position is always directly below the pivot (at distance l).</p>
+  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Multi-segment rope allows slack. All units metric.<br>Place aircraft.glb and pj.glb in static/.<br>Initial mass position prefilled directly below pivot; will be clamped so distance ≤ l.</p>
   <label>Pivot radius r <span class="unit">(m)</span></label><input id="r" type="number" step="1" value="100">
   <label>Angular velocity ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="1" value="60">
   <label>Rope length l <span class="unit">(m)</span></label><input id="length" type="number" step="0.1" value="182.88">
+  <label>Number of segments <span class="unit">(≥5)</span></label><input id="num_segments" type="number" step="1" min="5" value="5">
   <label>Gravity g <span class="unit">(m/s²)</span></label><input id="g" type="number" step="0.01" value="9.81">
   <label>Mass m <span class="unit">(kg)</span></label><input id="mass" type="number" step="1" value="90">
   <label>Spring stiffness k <span class="unit">(N/m)</span></label><input id="stiffness" type="number" step="1000" value="50000">
   <label>Damping c <span class="unit">(N·s/m)</span></label><input id="damping" type="number" step="1" value="50">
+  <label>Initial mass position (x, y, z) <span class="unit">(m)</span> — clamped to ≤ l from pivot</label>
+  <div class="row"><input id="x0" type="number" step="1" value="100"><input id="y0" type="number" step="1" value="0"><input id="z0" type="number" step="1" value="-182.88"></div>
   <label>Initial velocity (vx, vy, vz) <span class="unit">(m/s)</span></label>
   <div class="row"><input id="vx0" type="number" step="0.1" value="0"><input id="vy0" type="number" step="0.1" value="10"><input id="vz0" type="number" step="0.1" value="0"></div>
   <label>Simulation duration <span class="unit">(s)</span></label><input id="t_end" type="number" step="1" value="30">
   <label>Time points <span class="unit">(count)</span></label><input id="n_points" type="number" step="100" value="1200">
   <button id="run">Simulate & Animate</button>
-  <div id="status">Set parameters and click Simulate. Defaults: r=100 m, ω=60 deg/s, l=600 ft≈182.88 m, g=1 g, m=90 kg. Mass starts directly below pivot.</div>
+  <div id="status">Set parameters and click Simulate. Cable intermediate particles use ~0.164 kg/m (1/4" steel).</div>
 </div>
 <div id="viewport">
   <div id="canvas-container"></div>
@@ -53,8 +56,8 @@ const statusEl = document.getElementById('status');
 const runBtn = document.getElementById('run');
 
 let scene, camera, renderer, controls;
-let aircraftModel = null;  // pivot
-let pjModel = null;        // mass
+let aircraftModel = null;
+let pjModel = null;
 let ropeLine, trail;
 let animationData = null;
 let animStart = 0;
@@ -64,35 +67,23 @@ let currentR = 100, currentOmega = 0, currentG = 9.81;
 const loader = new THREE.GLTFLoader();
 
 function loadModels() {
-  // Aircraft for pivot
   loader.load('/static/aircraft.glb', (gltf) => {
     aircraftModel = gltf.scene;
     aircraftModel.scale.set(5, 5, 5);
     aircraftModel.traverse(c => { if (c.isMesh) c.castShadow = true; });
     scene.add(aircraftModel);
-    statusEl.textContent += ' Aircraft model loaded.';
-  }, undefined, (err) => {
-    console.warn('Failed to load aircraft.glb', err);
-    aircraftModel = new THREE.Mesh(
-      new THREE.SphereGeometry(3, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xffffff })
-    );
+  }, undefined, () => {
+    aircraftModel = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     scene.add(aircraftModel);
   });
 
-  // PJ for mass
   loader.load('/static/pj.glb', (gltf) => {
     pjModel = gltf.scene;
     pjModel.scale.set(3, 3, 3);
     pjModel.traverse(c => { if (c.isMesh) c.castShadow = true; });
     scene.add(pjModel);
-    statusEl.textContent += ' PJ model loaded.';
-  }, undefined, (err) => {
-    console.warn('Failed to load pj.glb', err);
-    pjModel = new THREE.Mesh(
-      new THREE.SphereGeometry(4, 24, 24),
-      new THREE.MeshPhongMaterial({ color: 0xff3333 })
-    );
+  }, undefined, () => {
+    pjModel = new THREE.Mesh(new THREE.SphereGeometry(4, 24, 24), new THREE.MeshPhongMaterial({ color: 0xff3333 }));
     scene.add(pjModel);
   });
 }
@@ -119,16 +110,14 @@ function initThree() {
   const grid = new THREE.GridHelper(400, 20, 0x444444, 0x222222);
   grid.position.y = -200;
   scene.add(grid);
-
   scene.add(new THREE.AxesHelper(50));
 
+  // Rope as a line that will hold multiple points
   const ropeGeom = new THREE.BufferGeometry();
-  ropeGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
-  ropeLine = new THREE.Line(ropeGeom, new THREE.LineBasicMaterial({ color: 0xaaaaaa, linewidth: 2 }));
+  ropeLine = new THREE.Line(ropeGeom, new THREE.LineBasicMaterial({ color: 0xaaaaaa }));
   scene.add(ropeLine);
 
   const trailGeom = new THREE.BufferGeometry();
-  trailGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
   trail = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.6 }));
   scene.add(trail);
 
@@ -161,13 +150,15 @@ function updateFrame(t) {
   let i = 0;
   while (i < data.times.length - 1 && data.times[i + 1] < t) i++;
   const alpha = (i < data.times.length - 1) ? (t - data.times[i]) / (data.times[i+1] - data.times[i]) : 0;
+
   const pP = data.pivot[i];
-  const pM = data.mass[i];
   const pP2 = data.pivot[Math.min(i+1, data.times.length-1)];
-  const pM2 = data.mass[Math.min(i+1, data.times.length-1)];
   const px = pP[0] + alpha * (pP2[0] - pP[0]);
   const py = pP[1] + alpha * (pP2[1] - pP[1]);
   const pz = pP[2] + alpha * (pP2[2] - pP[2]);
+
+  const pM = data.mass[i];
+  const pM2 = data.mass[Math.min(i+1, data.times.length-1)];
   const mx = pM[0] + alpha * (pM2[0] - pM[0]);
   const my = pM[1] + alpha * (pM2[1] - pM[1]);
   const mz = pM[2] + alpha * (pM2[2] - pM[2]);
@@ -177,17 +168,11 @@ function updateFrame(t) {
 
   if (aircraftModel) {
     aircraftModel.position.set(threePx, threePy, threePz);
-
     const theta = currentOmega * t;
-    const fwdX = -Math.sin(theta);
-    const fwdY = Math.cos(theta);
-    const threeFwd = new THREE.Vector3(fwdX, 0, -fwdY).normalize();
-
+    const threeFwd = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta)).normalize();
     const v = Math.abs(currentOmega) * currentR;
     const phi = Math.atan2(v * v, currentG * currentR);
-    const bankSign = currentOmega >= 0 ? -1 : 1;
-    const bank = bankSign * phi;
-
+    const bank = (currentOmega >= 0 ? -1 : 1) * phi;
     const headingQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), threeFwd);
     const bankQuat = new THREE.Quaternion().setFromAxisAngle(threeFwd, bank);
     aircraftModel.quaternion.copy(bankQuat).multiply(headingQuat);
@@ -198,19 +183,32 @@ function updateFrame(t) {
     if (data.orientations && data.orientations[i]) {
       const o = data.orientations[i];
       const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
-      const target = pjModel.position.clone().add(dir);
-      pjModel.lookAt(target);
+      pjModel.lookAt(pjModel.position.clone().add(dir));
     }
   }
 
-  const positions = ropeLine.geometry.attributes.position.array;
-  positions[0] = threePx; positions[1] = threePy; positions[2] = threePz;
-  positions[3] = threeMx; positions[4] = threeMy; positions[5] = threeMz;
+  // Build rope polyline: pivot + all particles (interpolated)
+  const ropePts = [];
+  ropePts.push(threePx, threePy, threePz);
+  if (data.particles) {
+    for (let p = 0; p < data.particles.length; p++) {
+      const posA = data.particles[p][i];
+      const posB = data.particles[p][Math.min(i+1, data.times.length-1)];
+      const ix = posA[0] + alpha * (posB[0] - posA[0]);
+      const iy = posA[1] + alpha * (posB[1] - posA[1]);
+      const iz = posA[2] + alpha * (posB[2] - posA[2]);
+      ropePts.push(ix, iz, -iy);  // map to Three
+    }
+  } else {
+    ropePts.push(threeMx, threeMy, threeMz);
+  }
+  ropeLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ropePts, 3));
   ropeLine.geometry.attributes.position.needsUpdate = true;
+  ropeLine.geometry.computeBoundingSphere();
 
-  const dist = Math.hypot(mx-px, my-py, mz-pz);
+  const dist = Math.hypot(mx - px, my - py, mz - pz);
   const taut = dist > data.params.length * 0.99;
-  ropeLine.material.color.set(taut ? 0xffaa00 : 0x666666);
+  ropeLine.material.color.set(taut ? 0xffaa00 : 0x888888);
 
   const trailPos = [];
   for (let j = 0; j <= i; j++) {
@@ -220,7 +218,7 @@ function updateFrame(t) {
   trail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(trailPos, 3));
   trail.geometry.attributes.position.needsUpdate = true;
 
-  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(1)} m | ${taut ? 'TAUT' : 'SLACK'} | m=${data.params.mass} kg`;
+  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(1)} m | ${taut ? 'TAUT' : 'SLACK'} | segs=${data.params.num_segments}`;
 }
 
 async function runSimulation() {
@@ -233,10 +231,23 @@ async function runSimulation() {
   currentOmega = omegaRad;
   currentG = parseFloat(document.getElementById('g').value);
   const length = parseFloat(document.getElementById('length').value);
-  // Initial position always directly below the pivot at t=0 (pivot starts at (r, 0, 0))
-  const x0 = currentR;
-  const y0 = 0;
-  const z0 = -length;
+  let x0 = parseFloat(document.getElementById('x0').value);
+  let y0 = parseFloat(document.getElementById('y0').value);
+  let z0 = parseFloat(document.getElementById('z0').value);
+  // Clamp so distance from initial pivot (r,0,0) <= length
+  const dx = x0 - currentR, dy = y0, dz = z0;
+  const d = Math.hypot(dx, dy, dz);
+  if (d > length && d > 1e-6) {
+    const s = length / d;
+    x0 = currentR + dx * s;
+    y0 = dy * s;
+    z0 = dz * s;
+    document.getElementById('x0').value = x0.toFixed(2);
+    document.getElementById('y0').value = y0.toFixed(2);
+    document.getElementById('z0').value = z0.toFixed(2);
+    statusEl.textContent = 'Initial position clamped to length l. ';
+  }
+  const num_segments = Math.max(5, parseInt(document.getElementById('num_segments').value) || 5);
   const params = {
     r: currentR,
     omega: omegaRad,
@@ -245,14 +256,13 @@ async function runSimulation() {
     mass: parseFloat(document.getElementById('mass').value),
     stiffness: parseFloat(document.getElementById('stiffness').value),
     damping: parseFloat(document.getElementById('damping').value),
-    x0: x0,
-    y0: y0,
-    z0: z0,
+    x0, y0, z0,
     vx0: parseFloat(document.getElementById('vx0').value),
     vy0: parseFloat(document.getElementById('vy0').value),
     vz0: parseFloat(document.getElementById('vz0').value),
     t_end: parseFloat(document.getElementById('t_end').value),
     n_points: parseInt(document.getElementById('n_points').value),
+    num_segments
   };
   try {
     const resp = await fetch('/simulate', {
@@ -262,7 +272,7 @@ async function runSimulation() {
     });
     if (!resp.ok) throw new Error(await resp.text());
     animationData = await resp.json();
-    statusEl.textContent = `Simulation complete. ${animationData.times.length} frames. Playing... (ω=${omegaDeg} deg/s). Mass starts at (${x0.toFixed(1)}, ${y0}, ${z0.toFixed(1)}).`;
+    statusEl.textContent = `Done. ${animationData.times.length} frames. ${num_segments} segments. Playing...`;
     animStart = performance.now();
     playing = true;
   } catch (e) {
