@@ -21,7 +21,9 @@ def simulate_spinning_pendulum(
     """
     3D pendulum with pivot spinning in a horizontal circle of radius r at angular velocity omega.
     Rope of length 'length' that goes slack (unilateral constraint via stiff spring + damping when stretched).
-    Returns dict with times, pivot positions, mass positions, distances.
+    Mass is treated as a point mass. Returns an orientation unit vector for each timestep suitable for aligning a display model
+    (direction from the mass toward the pivot when the rope is taut; velocity direction when slack).
+    Returns dict with times, pivot positions, mass positions, distances, orientations.
     """
     def pivot_pos(t):
         return np.array([r * np.cos(omega * t), r * np.sin(omega * t), 0.0])
@@ -64,19 +66,45 @@ def simulate_spinning_pendulum(
 
     times = sol.t
     mass_pos = sol.y[:3].T
+    mass_vel = sol.y[3:].T
     pivot_pos_arr = np.array([pivot_pos(t) for t in times])
     distances = np.linalg.norm(mass_pos - pivot_pos_arr, axis=1)
+
+    # Orientation for display model (unit vector)
+    # When taut: from mass toward pivot (rope direction)
+    # When slack: direction of velocity (or last valid / gravity if near zero)
+    orientations = []
+    last_orient = np.array([0.0, 0.0, -1.0])  # default downward
+    for i in range(len(times)):
+        dist = distances[i]
+        if dist > length * 0.99 and dist > 1e-6:
+            # unit vector from mass to pivot
+            orient = (pivot_pos_arr[i] - mass_pos[i]) / dist
+            last_orient = orient
+        else:
+            # slack: use velocity direction if significant
+            v = mass_vel[i]
+            speed = np.linalg.norm(v)
+            if speed > 1e-4:
+                orient = v / speed
+                last_orient = orient
+            else:
+                orient = last_orient
+        orientations.append(orient.tolist())
 
     return {
         "times": times.tolist(),
         "pivot": pivot_pos_arr.tolist(),
         "mass": mass_pos.tolist(),
+        "velocities": mass_vel.tolist(),
         "distances": distances.tolist(),
+        "orientations": orientations,
         "params": {
             "r": r,
             "omega": omega,
             "length": length,
             "g": g,
+            "mass": mass,
             "stiffness": stiffness,
             "damping": damping,
         },
