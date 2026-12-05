@@ -21,10 +21,13 @@ def simulate_spinning_pendulum(
     t_end: float = 30.0,
     n_points: int = 1200,
     num_segments: int = 5,
+    rz: float = 0.0,
+    period: float = 10.0,
 ):
     """
-    Multi-segment rope: chain of intermediate particles connected by stiff unilateral springs.
-    Intermediate particles have mass of 1/4" steel cable distributed along the length.
+    Multi-segment rope with spinning + vertically oscillating pivot.
+    Pivot: P(t) = (r cos(ωt), r sin(ωt), Rz cos(2π t / T))
+    Intermediate particles have mass of 1/4" steel cable.
     """
     num_segments = max(1, int(num_segments))
     num_inter = max(0, num_segments - 1)
@@ -33,11 +36,16 @@ def simulate_spinning_pendulum(
     total_cable_mass = CABLE_DENSITY_KG_PER_M * length
     mass_inter = total_cable_mass / num_inter if num_inter > 0 else 0.0
 
+    # Vertical frequency (period T seconds)
+    omega_z = (2.0 * np.pi / period) if period > 1e-6 else 0.0
+
     def pivot_pos(t):
-        return np.array([r * np.cos(omega * t), r * np.sin(omega * t), 0.0])
+        z = rz * np.cos(omega_z * t) if omega_z != 0 else 0.0
+        return np.array([r * np.cos(omega * t), r * np.sin(omega * t), z])
 
     def pivot_vel(t):
-        return np.array([-r * omega * np.sin(omega * t), r * omega * np.cos(omega * t), 0.0])
+        vz = -rz * omega_z * np.sin(omega_z * t) if omega_z != 0 else 0.0
+        return np.array([-r * omega * np.sin(omega * t), r * omega * np.cos(omega * t), vz])
 
     # Clamp initial end position so dist to initial pivot <= length
     P0 = pivot_pos(0.0)
@@ -48,7 +56,7 @@ def simulate_spinning_pendulum(
         clamped = P0 + init_rel * scale
         x0, y0, z0 = clamped.tolist()
 
-    n_particles = num_inter + 1  # intermediates + bob
+    n_particles = num_inter + 1
     state0 = np.zeros(n_particles * 6)
     bob_pos0 = np.array([x0, y0, z0])
     for i in range(n_particles):
@@ -59,7 +67,6 @@ def simulate_spinning_pendulum(
             state0[i*6+3:i*6+6] = [vx0, vy0, vz0]
 
     def get_force(pos_a, vel_a, pos_b, vel_b, rest):
-        """Return force vector on b (and -force on a). Zero if slack."""
         rel = pos_b - pos_a
         dist = np.linalg.norm(rel)
         if dist < 1e-8 or dist <= rest:
@@ -77,30 +84,23 @@ def simulate_spinning_pendulum(
         vels = [state[i*6+3:i*6+6] for i in range(n_particles)]
         forces = [np.zeros(3) for _ in range(n_particles)]
 
-        # Gravity
         for i in range(n_particles):
             forces[i] += np.array([0.0, 0.0, -g * (mass_inter if i < num_inter else mass)])
 
-        # Springs
         if num_inter == 0:
-            # pivot -- bob
             F = get_force(P, P_dot, poss[0], vels[0], rest_len)
             forces[0] += F
         else:
-            # pivot -- first inter
             F = get_force(P, P_dot, poss[0], vels[0], rest_len)
             forces[0] += F
-            # inter to inter
             for i in range(num_inter - 1):
                 F = get_force(poss[i], vels[i], poss[i+1], vels[i+1], rest_len)
                 forces[i+1] += F
                 forces[i] -= F
-            # last inter -- bob
             F = get_force(poss[num_inter-1], vels[num_inter-1], poss[-1], vels[-1], rest_len)
             forces[-1] += F
             forces[num_inter-1] -= F
 
-        # Accelerations = forces / masses
         dstate = np.zeros_like(state)
         for i in range(n_particles):
             m = mass_inter if i < num_inter else mass
@@ -141,7 +141,7 @@ def simulate_spinning_pendulum(
         rel = mass_pos[k] - prev
         dist = np.linalg.norm(rel)
         if dist > 1e-6:
-            orient = -(rel / dist)  # from bob toward previous particle (up the rope)
+            orient = -(rel / dist)
             last_orient = orient
         else:
             v = mass_vel[k]
@@ -169,5 +169,7 @@ def simulate_spinning_pendulum(
             "num_segments": num_segments,
             "mass_inter": float(mass_inter),
             "cable_density": CABLE_DENSITY_KG_PER_M,
+            "rz": rz,
+            "period": period,
         },
     }
