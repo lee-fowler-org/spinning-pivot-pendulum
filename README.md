@@ -11,6 +11,8 @@ Interactive 3D web simulation of a pendulum whose attachment point spins in a ho
 
 All user-facing units are metric. Angular velocity is entered and displayed in **deg/s** (converted to rad/s for the physics).
 
+The initial position of the point-mass is always directly below the pivot at distance `l` (pivot starts at `(r, 0, 0)`, so mass starts at `(r, 0, -l)`). This is not user-configurable.
+
 ## 3D Models
 
 Place these files in the `static/` directory (they are gitignored):
@@ -41,8 +43,9 @@ Open http://localhost:8000 in a browser.
 | Mass `m` | kg | 90 |
 | Spring stiffness `k` | N/m | 50000 |
 | Damping `c` | N·s/m | 50 |
-| Initial position | m | (50, 0, -100) |
 | Initial velocity | m/s | (0, 10, 0) |
+
+Initial position is fixed at `(r, 0, -l)`.
 
 The JSON response includes `orientations` (list of unit vectors) and `velocities` for each time step, plus `params.mass`.
 
