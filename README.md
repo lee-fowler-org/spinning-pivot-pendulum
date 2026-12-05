@@ -9,6 +9,8 @@ Interactive 3D web simulation of a pendulum whose attachment point spins in a ho
 - Mass is a point mass. Each timestep also returns an **orientation** unit vector (rope direction when taut, velocity direction when slack) so you can align a display model with the bob.
 - **Frontend** (Three.js): Web page to set initial conditions and parameters (including mass), then animate the resulting trajectory in 3D with orbit controls, trail, and taut/slack visual feedback. The orientation is applied to the bob mesh via `lookAt`.
 
+All user-facing units are metric. Angular velocity is entered and displayed in **deg/s** (converted to rad/s for the physics).
+
 ## Run (conda)
 
 ```bash
@@ -19,13 +21,19 @@ python app.py
 
 Open http://localhost:8000 in a browser.
 
-## Parameters
+## Parameters (metric)
 
-- `r`, `omega`: spinning pivot
-- `length`: rope length
-- `g`, `mass`, `stiffness`, `damping`: physics (mass is fully user-settable)
-- Initial position/velocity of the bob
-- Duration and number of output points
+| Parameter | Unit | Default |
+|-----------|------|---------|
+| Pivot radius `r` | m | 100 |
+| Angular velocity `ω` | deg/s | 60 |
+| Rope length `l` | m | 182.88 (600 ft) |
+| Gravity `g` | m/s² | 9.81 (1 g) |
+| Mass `m` | kg | 90 |
+| Spring stiffness `k` | N/m | 50000 |
+| Damping `c` | N·s/m | 50 |
+| Initial position | m | (50, 0, -100) |
+| Initial velocity | m/s | (0, 10, 0) |
 
 The JSON response includes `orientations` (list of unit vectors) and `velocities` for each time step, plus `params.mass`.
 
