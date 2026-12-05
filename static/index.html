@@ -30,6 +30,7 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
   <label>Angular velocity ω (rad/s)</label><input id="omega" type="number" step="0.1" value="2.0">
   <label>Rope length l</label><input id="length" type="number" step="0.1" value="2.0">
   <label>Gravity g</label><input id="g" type="number" step="0.1" value="9.81">
+  <label>Mass m</label><input id="mass" type="number" step="0.1" value="1.0">
   <label>Spring stiffness k (for taut rope)</label><input id="stiffness" type="number" step="1000" value="50000">
   <label>Damping c</label><input id="damping" type="number" step="1" value="50">
   <label>Initial mass position (x, y, z)</label>
@@ -89,7 +90,7 @@ function initThree() {
   );
   scene.add(pivotMesh);
 
-  // mass (red bob)
+  // mass (red bob) - orientation available in data.orientations for custom models
   massMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.15, 24, 24),
     new THREE.MeshPhongMaterial({ color: 0xff3333 })
@@ -151,6 +152,15 @@ function updateFrame(t) {
   pivotMesh.position.set(px, pz, -py); // y-up in three, our z is up -> map (x,z,-y)
   massMesh.position.set(mx, mz, -my);
 
+  // Apply orientation if available (for non-spherical display models)
+  if (data.orientations && data.orientations[i]) {
+    const o = data.orientations[i];
+    // Simple look-at style: orient mesh so its local +Y points along the orientation vector
+    // (map orientation the same way as positions)
+    const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
+    massMesh.lookAt(massMesh.position.clone().add(dir));
+  }
+
   const positions = ropeLine.geometry.attributes.position.array;
   positions[0] = px; positions[1] = pz; positions[2] = -py;
   positions[3] = mx; positions[4] = mz; positions[5] = -my;
@@ -160,8 +170,7 @@ function updateFrame(t) {
   const taut = dist > data.params.length * 0.99;
   ropeLine.material.color.set(taut ? 0xffaa00 : 0x666666);
 
-  // update trail (simple: rebuild every few frames or append)
-  // for demo, rebuild full trail up to current
+  // update trail
   const trailPos = [];
   for (let j = 0; j <= i; j++) {
     const m = data.mass[j];
@@ -170,7 +179,7 @@ function updateFrame(t) {
   trail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(trailPos, 3));
   trail.geometry.attributes.position.needsUpdate = true;
 
-  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(3)} | ${taut ? 'TAUT' : 'SLACK'} | l=${data.params.length}`;
+  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(3)} | ${taut ? 'TAUT' : 'SLACK'} | m=${data.params.mass}`;
 }
 
 async function runSimulation() {
@@ -182,6 +191,7 @@ async function runSimulation() {
     omega: parseFloat(document.getElementById('omega').value),
     length: parseFloat(document.getElementById('length').value),
     g: parseFloat(document.getElementById('g').value),
+    mass: parseFloat(document.getElementById('mass').value),
     stiffness: parseFloat(document.getElementById('stiffness').value),
     damping: parseFloat(document.getElementById('damping').value),
     x0: parseFloat(document.getElementById('x0').value),
