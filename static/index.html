@@ -27,7 +27,7 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
 <body>
 <div id="controls">
   <h1>Spinning Pivot Pendulum</h1>
-  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Rope allows slack. All units metric.<br>Place aircraft.glb and pj.glb in the static/ folder.</p>
+  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle. Rope allows slack. All units metric.<br>Place aircraft.glb and pj.glb in the static/ folder.<br>Initial mass position is always directly below the pivot (at distance l).</p>
   <label>Pivot radius r <span class="unit">(m)</span></label><input id="r" type="number" step="1" value="100">
   <label>Angular velocity ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="1" value="60">
   <label>Rope length l <span class="unit">(m)</span></label><input id="length" type="number" step="0.1" value="182.88">
@@ -35,14 +35,12 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
   <label>Mass m <span class="unit">(kg)</span></label><input id="mass" type="number" step="1" value="90">
   <label>Spring stiffness k <span class="unit">(N/m)</span></label><input id="stiffness" type="number" step="1000" value="50000">
   <label>Damping c <span class="unit">(N·s/m)</span></label><input id="damping" type="number" step="1" value="50">
-  <label>Initial mass position (x, y, z) <span class="unit">(m)</span></label>
-  <div class="row"><input id="x0" type="number" step="1" value="50"><input id="y0" type="number" step="1" value="0"><input id="z0" type="number" step="1" value="-100"></div>
   <label>Initial velocity (vx, vy, vz) <span class="unit">(m/s)</span></label>
   <div class="row"><input id="vx0" type="number" step="0.1" value="0"><input id="vy0" type="number" step="0.1" value="10"><input id="vz0" type="number" step="0.1" value="0"></div>
   <label>Simulation duration <span class="unit">(s)</span></label><input id="t_end" type="number" step="1" value="30">
   <label>Time points <span class="unit">(count)</span></label><input id="n_points" type="number" step="100" value="1200">
   <button id="run">Simulate & Animate</button>
-  <div id="status">Set parameters and click Simulate. Defaults: r=100 m, ω=60 deg/s, l=600 ft≈182.88 m, g=1 g, m=90 kg.</div>
+  <div id="status">Set parameters and click Simulate. Defaults: r=100 m, ω=60 deg/s, l=600 ft≈182.88 m, g=1 g, m=90 kg. Mass starts directly below pivot.</div>
 </div>
 <div id="viewport">
   <div id="canvas-container"></div>
@@ -69,13 +67,12 @@ function loadModels() {
   // Aircraft for pivot
   loader.load('/static/aircraft.glb', (gltf) => {
     aircraftModel = gltf.scene;
-    aircraftModel.scale.set(5, 5, 5); // adjust scale as needed for your model
+    aircraftModel.scale.set(5, 5, 5);
     aircraftModel.traverse(c => { if (c.isMesh) c.castShadow = true; });
     scene.add(aircraftModel);
     statusEl.textContent += ' Aircraft model loaded.';
   }, undefined, (err) => {
     console.warn('Failed to load aircraft.glb', err);
-    // fallback sphere
     aircraftModel = new THREE.Mesh(
       new THREE.SphereGeometry(3, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0xffffff })
@@ -86,7 +83,7 @@ function loadModels() {
   // PJ for mass
   loader.load('/static/pj.glb', (gltf) => {
     pjModel = gltf.scene;
-    pjModel.scale.set(3, 3, 3); // adjust scale as needed
+    pjModel.scale.set(3, 3, 3);
     pjModel.traverse(c => { if (c.isMesh) c.castShadow = true; });
     scene.add(pjModel);
     statusEl.textContent += ' PJ model loaded.';
@@ -113,28 +110,23 @@ function initThree() {
   controls.enableDamping = true;
   controls.target.set(0, -50, 0);
 
-  // lights
   scene.add(new THREE.AmbientLight(0x404040));
   const dir = new THREE.DirectionalLight(0xffffff, 0.8);
   dir.position.set(200, 400, 300);
   dir.castShadow = true;
   scene.add(dir);
 
-  // grid
   const grid = new THREE.GridHelper(400, 20, 0x444444, 0x222222);
   grid.position.y = -200;
   scene.add(grid);
 
-  // axes
   scene.add(new THREE.AxesHelper(50));
 
-  // rope
   const ropeGeom = new THREE.BufferGeometry();
   ropeGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
   ropeLine = new THREE.Line(ropeGeom, new THREE.LineBasicMaterial({ color: 0xaaaaaa, linewidth: 2 }));
   scene.add(ropeLine);
 
-  // trail
   const trailGeom = new THREE.BufferGeometry();
   trailGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
   trail = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.6 }));
@@ -180,51 +172,34 @@ function updateFrame(t) {
   const my = pM[1] + alpha * (pM2[1] - pM[1]);
   const mz = pM[2] + alpha * (pM2[2] - pM[2]);
 
-  // Three.js y-up mapping: our (x, y, z-up) -> (x, z, -y)
   const threePx = px, threePy = pz, threePz = -py;
   const threeMx = mx, threeMy = mz, threeMz = -my;
 
   if (aircraftModel) {
     aircraftModel.position.set(threePx, threePy, threePz);
 
-    // Coordinated turn orientation
-    // θ = ω * t (use current time)
     const theta = currentOmega * t;
-    // Forward direction (tangent): (-sin θ, cos θ, 0) in our coords
     const fwdX = -Math.sin(theta);
     const fwdY = Math.cos(theta);
-    const fwdZ = 0;
-    // Map to Three: (fwdX, fwdZ, -fwdY)
-    const threeFwd = new THREE.Vector3(fwdX, fwdZ, -fwdY).normalize();
+    const threeFwd = new THREE.Vector3(fwdX, 0, -fwdY).normalize();
 
-    // Bank angle φ = arctan(v² / (g r)) = arctan(ω² r / g)
     const v = Math.abs(currentOmega) * currentR;
-    const phi = Math.atan2(v * v, currentG * currentR); // positive magnitude
-    const bankSign = currentOmega >= 0 ? -1 : 1; // bank into the turn (adjust sign if needed)
+    const phi = Math.atan2(v * v, currentG * currentR);
+    const bankSign = currentOmega >= 0 ? -1 : 1;
     const bank = bankSign * phi;
 
-    // Build orientation: look along forward, then bank around forward axis
-    const up = new THREE.Vector3(0, 1, 0);
-    const quat = new THREE.Quaternion();
-    // First align +Z (or model forward) to threeFwd. Assume model forward is +Z or +X; we use lookAt style.
-    // Use matrix to set heading + bank
     const headingQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), threeFwd);
     const bankQuat = new THREE.Quaternion().setFromAxisAngle(threeFwd, bank);
     aircraftModel.quaternion.copy(bankQuat).multiply(headingQuat);
-    // Note: if your aircraft.glb forward axis is different, you may need to pre-rotate it.
   }
 
   if (pjModel) {
     pjModel.position.set(threeMx, threeMy, threeMz);
     if (data.orientations && data.orientations[i]) {
       const o = data.orientations[i];
-      // our orientation (ox, oy, oz) -> Three (ox, oz, -oy)
       const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
-      // Align model so its local +Y or +Z points along dir. Using lookAt for simplicity.
       const target = pjModel.position.clone().add(dir);
       pjModel.lookAt(target);
-      // Optional extra rotation if model orientation is off
-      // pjModel.rotateX(Math.PI / 2);
     }
   }
 
@@ -257,17 +232,22 @@ async function runSimulation() {
   currentR = parseFloat(document.getElementById('r').value);
   currentOmega = omegaRad;
   currentG = parseFloat(document.getElementById('g').value);
+  const length = parseFloat(document.getElementById('length').value);
+  // Initial position always directly below the pivot at t=0 (pivot starts at (r, 0, 0))
+  const x0 = currentR;
+  const y0 = 0;
+  const z0 = -length;
   const params = {
     r: currentR,
     omega: omegaRad,
-    length: parseFloat(document.getElementById('length').value),
+    length: length,
     g: currentG,
     mass: parseFloat(document.getElementById('mass').value),
     stiffness: parseFloat(document.getElementById('stiffness').value),
     damping: parseFloat(document.getElementById('damping').value),
-    x0: parseFloat(document.getElementById('x0').value),
-    y0: parseFloat(document.getElementById('y0').value),
-    z0: parseFloat(document.getElementById('z0').value),
+    x0: x0,
+    y0: y0,
+    z0: z0,
     vx0: parseFloat(document.getElementById('vx0').value),
     vy0: parseFloat(document.getElementById('vy0').value),
     vz0: parseFloat(document.getElementById('vz0').value),
@@ -282,7 +262,7 @@ async function runSimulation() {
     });
     if (!resp.ok) throw new Error(await resp.text());
     animationData = await resp.json();
-    statusEl.textContent = `Simulation complete. ${animationData.times.length} frames. Playing... (ω=${omegaDeg} deg/s)`;
+    statusEl.textContent = `Simulation complete. ${animationData.times.length} frames. Playing... (ω=${omegaDeg} deg/s). Mass starts at (${x0.toFixed(1)}, ${y0}, ${z0.toFixed(1)}).`;
     animStart = performance.now();
     playing = true;
   } catch (e) {
