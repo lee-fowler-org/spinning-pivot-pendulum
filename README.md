@@ -1,18 +1,20 @@
 # Spinning Pivot Pendulum Simulator
 
-Interactive 3D web simulation of a pendulum whose attachment point spins in a horizontal circle of radius `r` at angular velocity `\u03c9`. The rope of length `l` allows slack (unilateral constraint).
+Interactive 3D web simulation of a pendulum whose attachment point spins in a horizontal circle of radius `r` at angular velocity `ω`. The rope of length `l` allows slack (unilateral constraint).
 
 ## Architecture
 
 - **Backend** (Python / FastAPI): Numerical integration of the equations of motion using SciPy's `solve_ivp` with the BDF method (handles stiff springs well).
 - Rope modeled as a stiff spring + damper that only activates when the distance from mass to pivot exceeds `l`. This approximates a steel cable while permitting slack.
-- **Frontend** (Three.js): Web page to set initial conditions and parameters, then animate the resulting trajectory in 3D with orbit controls, trail, and taut/slack visual feedback.
+- Mass is a point mass. Each timestep also returns an **orientation** unit vector (rope direction when taut, velocity direction when slack) so you can align a display model with the bob.
+- **Frontend** (Three.js): Web page to set initial conditions and parameters (including mass), then animate the resulting trajectory in 3D with orbit controls, trail, and taut/slack visual feedback. The orientation is applied to the bob mesh via `lookAt`.
 
-## Run
+## Run (conda)
 
 ```bash
-pip install -r requirements.txt
-python3 app.py
+conda env create -f environment.yml
+conda activate spinning-pendulum
+python app.py
 ```
 
 Open http://localhost:8000 in a browser.
@@ -21,9 +23,11 @@ Open http://localhost:8000 in a browser.
 
 - `r`, `omega`: spinning pivot
 - `length`: rope length
-- `g`, `mass`, `stiffness`, `damping`: physics
+- `g`, `mass`, `stiffness`, `damping`: physics (mass is fully user-settable)
 - Initial position/velocity of the bob
 - Duration and number of output points
+
+The JSON response includes `orientations` (list of unit vectors) and `velocities` for each time step, plus `params.mass`.
 
 ## Extensions
 
