@@ -10,21 +10,22 @@ app = FastAPI(title="Spinning Pivot Pendulum Simulator")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 class SimParams(BaseModel):
-    r: float = 1.0
-    omega: float = 2.0
-    length: float = 2.0
+    r: float = 100.0
+    omega: float = 1.047
+    length: float = 182.88
     g: float = 9.81
-    mass: float = 1.0
+    mass: float = 90.0
     stiffness: float = 50000.0
     damping: float = 50.0
-    x0: float = 0.5
+    x0: float = 100.0
     y0: float = 0.0
-    z0: float = -1.5
+    z0: float = -182.88
     vx0: float = 0.0
-    vy0: float = 1.0
+    vy0: float = 0.0
     vz0: float = 0.0
-    t_end: float = 15.0
-    n_points: int = 800
+    t_end: float = 30.0
+    n_points: int = 1200
+    num_segments: int = 5
 
 @app.get("/")
 async def root():
@@ -49,6 +50,7 @@ async def simulate(params: SimParams):
             vz0=params.vz0,
             t_end=params.t_end,
             n_points=params.n_points,
+            num_segments=params.num_segments,
         )
         return result
     except Exception as e:
