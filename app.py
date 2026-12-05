@@ -26,6 +26,8 @@ class SimParams(BaseModel):
     t_end: float = 30.0
     n_points: int = 1200
     num_segments: int = 5
+    rz: float = 0.0
+    period: float = 10.0
 
 @app.get("/")
 async def root():
@@ -51,6 +53,8 @@ async def simulate(params: SimParams):
             t_end=params.t_end,
             n_points=params.n_points,
             num_segments=params.num_segments,
+            rz=params.rz,
+            period=params.period,
         )
         return result
     except Exception as e:
