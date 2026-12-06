@@ -16,6 +16,8 @@ button:hover { background: #0b8; }
 button:disabled { background: #555; cursor: not-allowed; }
 button.secondary { background: #2a6; margin-top: 6px; }
 button.secondary:hover { background: #3b7; }
+button.danger { background: #a33; margin-top: 6px; }
+button.danger:hover { background: #b44; }
 #status { margin-top: 12px; font-size: 0.85em; color: #aaa; min-height: 3em; }
 #info { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.6); padding: 8px 12px; border-radius: 4px; font-size: 0.9em; pointer-events: none; }
 h1 { font-size: 1.3em; margin: 0 0 12px; }
@@ -54,6 +56,7 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
     <label><input type="checkbox" id="showTrail" checked> Show path history</label>
   </div>
   <button id="run">Simulate & Animate</button>
+  <button id="shear" class="danger" disabled>Shear (release at current time)</button>
   <div id="status">Higher default damping + rigid-rotation intermediate ICs reduce bounce. Adjust c if needed.</div>
 </div>
 <div id="viewport">
@@ -66,6 +69,7 @@ const container = document.getElementById('canvas-container');
 const info = document.getElementById('info');
 const statusEl = document.getElementById('status');
 const runBtn = document.getElementById('run');
+const shearBtn = document.getElementById('shear');
 const setSteadyBtn = document.getElementById('setSteady');
 const showTrailCheckbox = document.getElementById('showTrail');
 
@@ -77,6 +81,8 @@ let animationData = null;
 let animStart = 0;
 let playing = false;
 let currentR = 100, currentOmega = 0, currentG = 9.81;
+let currentPlaybackTime = 0;
+let shearTime = null;
 
 const loader = new THREE.GLTFLoader();
 
@@ -224,6 +230,7 @@ function animate() {
     const tMax = animationData.times[animationData.times.length - 1];
     let t = elapsed % (tMax + 0.5);
     if (t > tMax) t = tMax;
+    currentPlaybackTime = t;
     updateFrame(t);
   }
   renderer.render(scene, camera);
@@ -271,8 +278,12 @@ function updateFrame(t) {
     }
   }
 
+  // Rope: only connect to pivot if before shear
+  const sheared = data.params.shear_time != null && t >= data.params.shear_time;
   const ropePts = [];
-  ropePts.push(threePx, threePy, threePz);
+  if (!sheared) {
+    ropePts.push(threePx, threePy, threePz);
+  }
   if (data.particles) {
     for (let p = 0; p < data.particles.length; p++) {
       const posA = data.particles[p][i];
@@ -290,7 +301,7 @@ function updateFrame(t) {
   ropeLine.geometry.computeBoundingSphere();
 
   const dist = Math.hypot(mx - px, my - py, mz - pz);
-  const taut = dist > data.params.length * 0.99;
+  const taut = !sheared && dist > data.params.length * 0.99;
   ropeLine.material.color.set(taut ? 0xffaa00 : 0x888888);
 
   trail.visible = showTrailCheckbox.checked;
@@ -304,11 +315,13 @@ function updateFrame(t) {
     trail.geometry.attributes.position.needsUpdate = true;
   }
 
-  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(1)} m | ${taut ? 'TAUT' : 'SLACK'} | segs=${data.params.num_segments}`;
+  const shearNote = sheared ? ' | SHEARED' : '';
+  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(1)} m | ${taut ? 'TAUT' : 'SLACK'}${shearNote}`;
 }
 
-async function runSimulation() {
+async function runSimulation(withShear = null) {
   runBtn.disabled = true;
+  shearBtn.disabled = true;
   statusEl.textContent = 'Running simulation...';
   playing = false;
   const omegaDeg = parseFloat(document.getElementById('omega').value);
@@ -351,7 +364,8 @@ async function runSimulation() {
     n_points: parseInt(document.getElementById('n_points').value),
     num_segments,
     rz,
-    period
+    period,
+    shear_time: withShear
   };
   try {
     const resp = await fetch('/simulate', {
@@ -361,16 +375,25 @@ async function runSimulation() {
     });
     if (!resp.ok) throw new Error(await resp.text());
     animationData = await resp.json();
-    statusEl.textContent = `Done. ${animationData.times.length} frames. ${num_segments} segments. Playing...`;
+    shearTime = withShear;
+    const shearMsg = withShear != null ? ` Sheared at ${withShear.toFixed(2)} s.` : '';
+    statusEl.textContent = `Done. ${animationData.times.length} frames. ${num_segments} segments.${shearMsg} Playing...`;
     animStart = performance.now();
     playing = true;
+    shearBtn.disabled = false;
   } catch (e) {
     statusEl.textContent = 'Error: ' + e.message;
   }
   runBtn.disabled = false;
 }
 
-runBtn.addEventListener('click', runSimulation);
+runBtn.addEventListener('click', () => runSimulation(null));
+shearBtn.addEventListener('click', () => {
+  if (!playing || !animationData) return;
+  const tShear = currentPlaybackTime;
+  statusEl.textContent = `Shearing at t=${tShear.toFixed(2)} s...`;
+  runSimulation(tShear);
+});
 showTrailCheckbox.addEventListener('change', () => {
   if (trail) trail.visible = showTrailCheckbox.checked;
 });
