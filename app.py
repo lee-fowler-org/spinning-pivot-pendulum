@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from typing import Optional
 import uvicorn
 from pendulum_sim import simulate_spinning_pendulum
 
@@ -16,7 +17,7 @@ class SimParams(BaseModel):
     g: float = 9.81
     mass: float = 90.0
     stiffness: float = 50000.0
-    damping: float = 50.0
+    damping: float = 2000.0
     x0: float = 100.0
     y0: float = 0.0
     z0: float = -182.88
@@ -28,6 +29,7 @@ class SimParams(BaseModel):
     num_segments: int = 5
     rz: float = 0.0
     period: float = 10.0
+    shear_time: Optional[float] = None
 
 @app.get("/")
 async def root():
@@ -55,6 +57,7 @@ async def simulate(params: SimParams):
             num_segments=params.num_segments,
             rz=params.rz,
             period=params.period,
+            shear_time=params.shear_time,
         )
         return result
     except Exception as e:
