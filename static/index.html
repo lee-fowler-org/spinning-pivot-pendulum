@@ -65,6 +65,7 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
 </div>
 <script>
 const KNOTS_TO_MS = 0.514444;
+const GROUND_Z = -200; // simulation z coordinate of the ground plane
 const container = document.getElementById('canvas-container');
 const info = document.getElementById('info');
 const statusEl = document.getElementById('status');
@@ -83,6 +84,10 @@ let playing = false;
 let currentR = 100, currentOmega = 0, currentG = 9.81;
 let currentPlaybackTime = 0;
 let shearTime = null;
+let impactTime = null;
+let impactDistance = null;
+let releasePos = null;
+let firstLoop = true;
 
 const loader = new THREE.GLTFLoader();
 
@@ -169,11 +174,11 @@ function loadModels() {
 function initThree() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x87CEEB);
-  const skyGeo = new THREE.SphereGeometry(4000, 32, 32);
+  const skyGeo = new THREE.SphereGeometry(8000, 32, 32);
   const skyMat = new THREE.MeshBasicMaterial({ color: 0x87CEEB, side: THREE.BackSide, depthWrite: false });
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-  camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 1, 8000);
+  camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 1, 16000);
   camera.position.set(400, 300, 400);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
@@ -189,16 +194,17 @@ function initThree() {
   dir.castShadow = true;
   scene.add(dir);
 
-  const groundGeo = new THREE.PlaneGeometry(2000, 2000);
+  // Extended ground plane
+  const groundGeo = new THREE.PlaneGeometry(8000, 8000);
   const groundMat = new THREE.MeshLambertMaterial({ color: 0x3a5f3a });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -200;
+  ground.position.y = GROUND_Z; // Three.js y = simulation z
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const grid = new THREE.GridHelper(800, 40, 0x555555, 0x333333);
-  grid.position.y = -199.5;
+  const grid = new THREE.GridHelper(4000, 80, 0x555555, 0x333333);
+  grid.position.y = GROUND_Z + 0.5;
   scene.add(grid);
   scene.add(new THREE.AxesHelper(50));
 
@@ -228,8 +234,20 @@ function animate() {
   if (playing && animationData) {
     const elapsed = (performance.now() - animStart) / 1000;
     const tMax = animationData.times[animationData.times.length - 1];
-    let t = elapsed % (tMax + 0.5);
-    if (t > tMax) t = tMax;
+    let t;
+    if (shearTime != null && firstLoop) {
+      // First playthrough after shear starts at shear time
+      t = shearTime + elapsed;
+      if (t > tMax) {
+        t = tMax;
+        firstLoop = false;
+        animStart = performance.now();
+      }
+    } else {
+      // Subsequent loops (or no shear) restart from zero
+      t = elapsed % (tMax + 0.5);
+      if (t > tMax) t = tMax;
+    }
     currentPlaybackTime = t;
     updateFrame(t);
   }
@@ -248,11 +266,22 @@ function updateFrame(t) {
   const py = pP[1] + alpha * (pP2[1] - pP[1]);
   const pz = pP[2] + alpha * (pP2[2] - pP[2]);
 
-  const pM = data.mass[i];
-  const pM2 = data.mass[Math.min(i+1, data.times.length-1)];
-  const mx = pM[0] + alpha * (pM2[0] - pM[0]);
-  const my = pM[1] + alpha * (pM2[1] - pM[1]);
-  const mz = pM[2] + alpha * (pM2[2] - pM[2]);
+  let mx, my, mz;
+  // After shear, freeze PJ (and cable) once it reaches the ground
+  const sheared = data.params.shear_time != null && t >= data.params.shear_time;
+  if (sheared && impactTime != null && t >= impactTime) {
+    // Hold at impact position
+    const impIdx = data.times.findIndex(tt => tt >= impactTime);
+    const imp = data.mass[Math.max(0, impIdx)];
+    mx = imp[0]; my = imp[1]; mz = GROUND_Z;
+  } else {
+    const pM = data.mass[i];
+    const pM2 = data.mass[Math.min(i+1, data.times.length-1)];
+    mx = pM[0] + alpha * (pM2[0] - pM[0]);
+    my = pM[1] + alpha * (pM2[1] - pM[1]);
+    mz = pM[2] + alpha * (pM2[2] - pM[2]);
+    if (mz < GROUND_Z) mz = GROUND_Z;
+  }
 
   const threePx = px, threePy = pz, threePz = -py;
   const threeMx = mx, threeMy = mz, threeMz = -my;
@@ -273,24 +302,43 @@ function updateFrame(t) {
     pjModel.position.set(threeMx, threeMy, threeMz);
     if (data.orientations && data.orientations[i]) {
       const o = data.orientations[i];
+      // === PJ MODEL ROTATION ===
+      // dir is the orientation vector from the simulation (transformed into Three.js axes).
+      // lookAt makes the model's local +Z point along dir.
+      // If the model is 90 degrees off, apply an extra rotation here, e.g.:
+      //   const extra = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), Math.PI/2);
+      //   pjModel.quaternion.multiply(extra);
+      // or rotate the direction itself before lookAt.
       const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
       pjModel.lookAt(pjModel.position.clone().add(dir));
+      // Example offset (uncomment and adjust by trial-and-error):
+      // pjModel.rotateX(Math.PI / 2);
+      // pjModel.rotateY(Math.PI / 2);
+      // pjModel.rotateZ(Math.PI / 2);
     }
   }
 
-  // Rope: only connect to pivot if before shear
-  const sheared = data.params.shear_time != null && t >= data.params.shear_time;
+  // Rope: only connect to pivot if before shear; freeze after impact
   const ropePts = [];
   if (!sheared) {
     ropePts.push(threePx, threePy, threePz);
   }
   if (data.particles) {
+    const hold = sheared && impactTime != null && t >= impactTime;
     for (let p = 0; p < data.particles.length; p++) {
-      const posA = data.particles[p][i];
-      const posB = data.particles[p][Math.min(i+1, data.times.length-1)];
-      const ix = posA[0] + alpha * (posB[0] - posA[0]);
-      const iy = posA[1] + alpha * (posB[1] - posA[1]);
-      const iz = posA[2] + alpha * (posB[2] - posA[2]);
+      let ix, iy, iz;
+      if (hold) {
+        const impIdx = data.times.findIndex(tt => tt >= impactTime);
+        const pos = data.particles[p][Math.max(0, impIdx)];
+        ix = pos[0]; iy = pos[1]; iz = Math.max(pos[2], GROUND_Z);
+      } else {
+        const posA = data.particles[p][i];
+        const posB = data.particles[p][Math.min(i+1, data.times.length-1)];
+        ix = posA[0] + alpha * (posB[0] - posA[0]);
+        iy = posA[1] + alpha * (posB[1] - posA[1]);
+        iz = posA[2] + alpha * (posB[2] - posA[2]);
+        if (iz < GROUND_Z) iz = GROUND_Z;
+      }
       ropePts.push(ix, iz, -iy);
     }
   } else {
@@ -309,14 +357,38 @@ function updateFrame(t) {
     const trailPos = [];
     for (let j = 0; j <= i; j++) {
       const m = data.mass[j];
-      trailPos.push(m[0], m[2], -m[1]);
+      trailPos.push(m[0], Math.max(m[2], GROUND_Z), -m[1]);
     }
     trail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(trailPos, 3));
     trail.geometry.attributes.position.needsUpdate = true;
   }
 
-  const shearNote = sheared ? ' | SHEARED' : '';
+  let shearNote = sheared ? ' | SHEARED' : '';
+  if (impactDistance != null && sheared && t >= (impactTime || Infinity)) {
+    shearNote += ` | Impact dist: ${impactDistance.toFixed(1)} m`;
+  }
   info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(1)} m | ${taut ? 'TAUT' : 'SLACK'}${shearNote}`;
+}
+
+function computeImpact(data) {
+  impactTime = null;
+  impactDistance = null;
+  releasePos = null;
+  if (!data.params.shear_time) return;
+  const st = data.params.shear_time;
+  // Release position = mass position at shear time
+  let relIdx = 0;
+  while (relIdx < data.times.length - 1 && data.times[relIdx] < st) relIdx++;
+  releasePos = data.mass[relIdx];
+  // Find first time after shear where z <= GROUND_Z
+  for (let k = relIdx; k < data.times.length; k++) {
+    if (data.mass[k][2] <= GROUND_Z) {
+      impactTime = data.times[k];
+      const imp = data.mass[k];
+      impactDistance = Math.hypot(imp[0] - releasePos[0], imp[1] - releasePos[1]);
+      break;
+    }
+  }
 }
 
 async function runSimulation(withShear = null) {
@@ -324,6 +396,7 @@ async function runSimulation(withShear = null) {
   shearBtn.disabled = true;
   statusEl.textContent = 'Running simulation...';
   playing = false;
+  firstLoop = true;
   const omegaDeg = parseFloat(document.getElementById('omega').value);
   const omegaRad = omegaDeg * Math.PI / 180;
   currentR = parseFloat(document.getElementById('r').value);
@@ -376,8 +449,10 @@ async function runSimulation(withShear = null) {
     if (!resp.ok) throw new Error(await resp.text());
     animationData = await resp.json();
     shearTime = withShear;
+    computeImpact(animationData);
     const shearMsg = withShear != null ? ` Sheared at ${withShear.toFixed(2)} s.` : '';
-    statusEl.textContent = `Done. ${animationData.times.length} frames. ${num_segments} segments.${shearMsg} Playing...`;
+    const impactMsg = impactDistance != null ? ` Impact dist ${impactDistance.toFixed(1)} m.` : '';
+    statusEl.textContent = `Done. ${animationData.times.length} frames. ${num_segments} segments.${shearMsg}${impactMsg} Playing...`;
     animStart = performance.now();
     playing = true;
     shearBtn.disabled = false;
