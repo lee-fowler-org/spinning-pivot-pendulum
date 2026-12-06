@@ -11,7 +11,7 @@ def simulate_spinning_pendulum(
     g: float = 9.81,
     mass: float = 90.0,
     stiffness: float = 50000.0,
-    damping: float = 2000.0,          # much higher default to suppress bounce
+    damping: float = 2000.0,
     x0: float = 100.0,
     y0: float = 0.0,
     z0: float = -182.88,
@@ -23,12 +23,13 @@ def simulate_spinning_pendulum(
     num_segments: int = 5,
     rz: float = 0.0,
     period: float = 10.0,
+    shear_time: float = None,
 ):
     """
     Multi-segment rope with spinning + vertically oscillating pivot.
-    Intermediate particles receive rigid-rotation initial velocities so the
-    steady-state circular motion does not excite the springs.
-    Unilateral springs use a smooth transition near rest length to avoid chatter.
+    If shear_time is given, the connection from the pivot to the cable is
+    released at that time; the cable + PJ then fly free while remaining
+    connected to each other.
     """
     num_segments = max(1, int(num_segments))
     num_inter = max(0, num_segments - 1)
@@ -60,31 +61,24 @@ def simulate_spinning_pendulum(
     state0 = np.zeros(n_particles * 6)
     bob_pos0 = np.array([x0, y0, z0])
 
-    # Place particles along the straight line from pivot to bob and give them
-    # the tangential velocity that matches rigid rotation at their own radius.
-    # This eliminates the large initial spring excitation that caused bouncing.
     for i in range(n_particles):
         frac = (i + 1) / float(num_segments)
         pos = P0 + frac * (bob_pos0 - P0)
         state0[i*6:i*6+3] = pos
 
-        # Horizontal radius and tangential velocity (same ω)
         R_i = np.hypot(pos[0], pos[1])
         if R_i > 1e-6:
-            # unit tangent for positive ω: (-y/R, x/R, 0)
             tang = np.array([-pos[1], pos[0], 0.0]) / R_i
             vel = omega * R_i * tang
         else:
             vel = np.zeros(3)
 
         if i == n_particles - 1:
-            # Bob gets the user-supplied velocity (normally already the rigid one)
             state0[i*6+3:i*6+6] = [vx0, vy0, vz0]
         else:
             state0[i*6+3:i*6+6] = vel
 
     def get_force(pos_a, vel_a, pos_b, vel_b, rest):
-        """Unilateral spring+damper with a smooth ramp near rest length."""
         rel = pos_b - pos_a
         dist = np.linalg.norm(rel)
         if dist < 1e-8:
@@ -93,12 +87,10 @@ def simulate_spinning_pendulum(
         unit = rel / dist
         stretch = dist - rest
 
-        # Smooth transition over a small fraction of rest length to avoid chatter
         blend_width = 0.02 * rest
         if stretch <= -blend_width:
             return np.zeros(3)
         elif stretch < 0:
-            # linear ramp from 0 to full force as stretch goes from -blend to 0
             factor = (stretch + blend_width) / blend_width
         else:
             factor = 1.0
@@ -106,8 +98,6 @@ def simulate_spinning_pendulum(
         rel_vel = vel_b - vel_a
         radial_speed = np.dot(rel_vel, unit)
 
-        # Spring force only when stretched; damping always active (scaled by factor)
-        # to dissipate residual energy even near the slack boundary
         F_spring = -stiffness * max(stretch, 0.0) * unit
         F_damp = -damping * radial_speed * unit
         return factor * (F_spring + F_damp)
@@ -122,12 +112,19 @@ def simulate_spinning_pendulum(
         for i in range(n_particles):
             forces[i] += np.array([0.0, 0.0, -g * (mass_inter if i < num_inter else mass)])
 
-        if num_inter == 0:
-            F = get_force(P, P_dot, poss[0], vels[0], rest_len)
-            forces[0] += F
-        else:
-            F = get_force(P, P_dot, poss[0], vels[0], rest_len)
-            forces[0] += F
+        # Pivot connection is active only before shear_time
+        connected = shear_time is None or t < shear_time
+
+        if connected:
+            if num_inter == 0:
+                F = get_force(P, P_dot, poss[0], vels[0], rest_len)
+                forces[0] += F
+            else:
+                F = get_force(P, P_dot, poss[0], vels[0], rest_len)
+                forces[0] += F
+
+        # Inter-particle and last-to-bob connections always remain
+        if num_inter > 0:
             for i in range(num_inter - 1):
                 F = get_force(poss[i], vels[i], poss[i+1], vels[i+1], rest_len)
                 forces[i+1] += F
@@ -206,5 +203,6 @@ def simulate_spinning_pendulum(
             "cable_density": CABLE_DENSITY_KG_PER_M,
             "rz": rz,
             "period": period,
+            "shear_time": shear_time,
         },
     }
