@@ -11,7 +11,7 @@ def simulate_spinning_pendulum(
     g: float = 9.81,
     mass: float = 90.0,
     stiffness: float = 50000.0,
-    damping: float = 50.0,
+    damping: float = 2000.0,          # much higher default to suppress bounce
     x0: float = 100.0,
     y0: float = 0.0,
     z0: float = -182.88,
@@ -26,8 +26,9 @@ def simulate_spinning_pendulum(
 ):
     """
     Multi-segment rope with spinning + vertically oscillating pivot.
-    Pivot: P(t) = (r cos(ωt), r sin(ωt), Rz cos(2π t / T))
-    Intermediate particles have mass of 1/4" steel cable.
+    Intermediate particles receive rigid-rotation initial velocities so the
+    steady-state circular motion does not excite the springs.
+    Unilateral springs use a smooth transition near rest length to avoid chatter.
     """
     num_segments = max(1, int(num_segments))
     num_inter = max(0, num_segments - 1)
@@ -36,7 +37,6 @@ def simulate_spinning_pendulum(
     total_cable_mass = CABLE_DENSITY_KG_PER_M * length
     mass_inter = total_cable_mass / num_inter if num_inter > 0 else 0.0
 
-    # Vertical frequency (period T seconds)
     omega_z = (2.0 * np.pi / period) if period > 1e-6 else 0.0
 
     def pivot_pos(t):
@@ -59,23 +59,58 @@ def simulate_spinning_pendulum(
     n_particles = num_inter + 1
     state0 = np.zeros(n_particles * 6)
     bob_pos0 = np.array([x0, y0, z0])
+
+    # Place particles along the straight line from pivot to bob and give them
+    # the tangential velocity that matches rigid rotation at their own radius.
+    # This eliminates the large initial spring excitation that caused bouncing.
     for i in range(n_particles):
         frac = (i + 1) / float(num_segments)
         pos = P0 + frac * (bob_pos0 - P0)
         state0[i*6:i*6+3] = pos
+
+        # Horizontal radius and tangential velocity (same ω)
+        R_i = np.hypot(pos[0], pos[1])
+        if R_i > 1e-6:
+            # unit tangent for positive ω: (-y/R, x/R, 0)
+            tang = np.array([-pos[1], pos[0], 0.0]) / R_i
+            vel = omega * R_i * tang
+        else:
+            vel = np.zeros(3)
+
         if i == n_particles - 1:
+            # Bob gets the user-supplied velocity (normally already the rigid one)
             state0[i*6+3:i*6+6] = [vx0, vy0, vz0]
+        else:
+            state0[i*6+3:i*6+6] = vel
 
     def get_force(pos_a, vel_a, pos_b, vel_b, rest):
+        """Unilateral spring+damper with a smooth ramp near rest length."""
         rel = pos_b - pos_a
         dist = np.linalg.norm(rel)
-        if dist < 1e-8 or dist <= rest:
+        if dist < 1e-8:
             return np.zeros(3)
+
         unit = rel / dist
         stretch = dist - rest
+
+        # Smooth transition over a small fraction of rest length to avoid chatter
+        blend_width = 0.02 * rest
+        if stretch <= -blend_width:
+            return np.zeros(3)
+        elif stretch < 0:
+            # linear ramp from 0 to full force as stretch goes from -blend to 0
+            factor = (stretch + blend_width) / blend_width
+        else:
+            factor = 1.0
+
         rel_vel = vel_b - vel_a
         radial_speed = np.dot(rel_vel, unit)
-        return -stiffness * stretch * unit - damping * radial_speed * unit
+
+        # Spring force only when stretched; damping always active (scaled by factor)
+        # to dissipate residual energy even near the slack boundary
+        F_spring = -stiffness * max(stretch, 0.0) * unit
+        F_damp = -damping * radial_speed * unit
+        return factor * (F_spring + F_damp)
 
     def deriv(t, state):
         P = pivot_pos(t)
