@@ -19,7 +19,7 @@ button.secondary { background: #f0f; color: #000; box-shadow: 0 0 10px #f0f; }
 button.danger { background: #f33; color: #fff; box-shadow: 0 0 10px #f33; display: none; }
 button.danger:hover { background: #f66; }
 #status { margin-top: 12px; font-size: 0.9em; color: #0ff; min-height: 2em; text-shadow: 0 0 4px #0ff; }
-#info { position: absolute; top: 10px; left: 10px; background: rgba(0,20,40,0.8); padding: 8px 12px; border-radius: 4px; font-size: 0.95em; pointer-events: none; border: 1px solid #0ff; box-shadow: 0 0 10px #0ff; font-family: 'Orbitron', monospace; white-space: pre; }
+#info { position: absolute; top: 10px; left: 10px; background: rgba(0,20,40,0.8); padding: 8px 12px; border-radius: 4px; font-size: 1em; pointer-events: none; border: 1px solid #0ff; box-shadow: 0 0 10px #0ff; font-family: 'Courier New', Consolas, 'Liberation Mono', monospace; white-space: pre; letter-spacing: 0; }
 h1 { font-size: 1.8em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; color: #f0f; text-shadow: 0 0 10px #f0f; letter-spacing: 2px; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; }
@@ -241,11 +241,6 @@ function initThree() {
     scene.add(ground);
     applyGroundTexture(ground);
 
-    const grid = new THREE.GridHelper(4000, 80, 0x00ffff, 0x003333);
-    grid.position.y = GROUND_Z + 0.5;
-    scene.add(grid);
-    scene.add(new THREE.AxesHelper(50));
-
     const ropeGeom = new THREE.BufferGeometry();
     ropeLine = new THREE.Line(ropeGeom, new THREE.LineBasicMaterial({ color: 0xaaaaaa }));
     scene.add(ropeLine);
@@ -424,14 +419,14 @@ function updateFrame(t) {
     }
   }
 
-  // Fixed-width status so the overlay does not jump
+  // Fixed-width monospace status; impact portion in red
   const timeStr = pad(t.toFixed(1), 5);
   const stateStr = taut ? 'TAUT ' : 'SLACK';
-  let shearStr = sheared ? ' | SHEARED' : '         ';
+  let shearHtml = sheared ? ' | SHEARED' : '         ';
   if (impactDistance != null && sheared && t >= (impactTime || Infinity)) {
-    shearStr = ` | IMPACT ${pad(impactDistance.toFixed(0), 4)}m`;
+    shearHtml = ` | <span style="color:#f33">IMPACT ${pad(impactDistance.toFixed(0), 4)}m</span>`;
   }
-  info.textContent = `T ${timeStr}s | ${stateStr}${shearStr}`;
+  info.innerHTML = `T ${timeStr}s | ${stateStr}${shearHtml}`;
 }
 
 function computeImpact(data) {
