@@ -43,11 +43,12 @@ def simulate_spinning_pendulum(
     omega_z = (2.0 * np.pi / period) if period > 1e-6 else 0.0
 
     # Milder ground / aero parameters
-    normal_k = 2e4
-    normal_c = 500.0
-    mu_friction = 0.3
-    air_drag_coeff = 0.08
-    shear_ramp = 0.25  # seconds over which pivot force fades out
+    normal_k = 1.5e4
+    normal_c = 600.0
+    mu_friction = 0.25
+    air_drag_coeff = 0.02          # reduced
+    friction_smooth = 0.5          # m/s scale for smoothing Coulomb
+    shear_ramp = 0.3
 
     def pivot_pos(t):
         z = rz * np.cos(omega_z * t) if omega_z != 0 else 0.0
@@ -58,18 +59,15 @@ def simulate_spinning_pendulum(
         return np.array([-r * omega * np.sin(omega * t), r * omega * np.cos(omega * t), vz])
 
     def shear_factor(t):
-        """1.0 before shear, ramps smoothly to 0.0 after shear_time."""
         if shear_time is None:
             return 1.0
         if t < shear_time:
             return 1.0
         if t > shear_time + shear_ramp:
             return 0.0
-        # smoothstep
         u = (t - shear_time) / shear_ramp
         return 1.0 - (3*u*u - 2*u*u*u)
 
-    # Clamp initial end position so dist to initial pivot <= length
     P0 = pivot_pos(0.0)
     init_rel = np.array([x0, y0, z0], dtype=float) - P0
     init_dist = np.linalg.norm(init_rel)
@@ -146,14 +144,16 @@ def simulate_spinning_pendulum(
                 fn = normal_k * penetration - normal_c * min(vz, 0.0)
                 forces[i][2] += fn
 
+                # Smoothed friction: Coulomb at high speed, viscous near zero
                 vh = vels[i][:2]
                 vh_spd = np.linalg.norm(vh)
-                if vh_spd > 1e-2 and fn > 0:
-                    friction_mag = mu_friction * fn
+                if fn > 0 and vh_spd > 1e-6:
+                    # tanh smoothing avoids the discontinuity at v=0
+                    smooth = np.tanh(vh_spd / friction_smooth)
+                    friction_mag = mu_friction * fn * smooth
                     forces[i][0] -= friction_mag * vh[0] / vh_spd
                     forces[i][1] -= friction_mag * vh[1] / vh_spd
 
-        # Smoothly fade pivot connection
         sf = shear_factor(t)
         if sf > 1e-6:
             F = get_force(P, P_dot, poss[0], vels[0], rest_len)
@@ -177,15 +177,14 @@ def simulate_spinning_pendulum(
         return dstate
 
     t_eval = np.linspace(0.0, t_end, n_points)
-    # Radau is often more robust than BDF for this kind of stiffness
     sol = solve_ivp(
         deriv,
         [0.0, t_end],
         state0,
         t_eval=t_eval,
         method="Radau",
-        rtol=1e-3,
-        atol=1e-3,
+        rtol=2e-3,
+        atol=2e-3,
         max_step=0.1,
     )
     if not sol.success:
