@@ -61,7 +61,7 @@ h1 { font-size: 1.8em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; co
   </div>
   <button id="run">SIMULATE</button>
   <button id="shear" class="danger">SHEAR</button>
-  <div id="status">Ready. Ground contact, friction, and air drag are simulated.</div>
+  <div id="status">Ready. Steady-state ICs update automatically.</div>
 </div>
 <div id="viewport">
   <div id="canvas-container"></div>
@@ -94,6 +94,7 @@ let impactTime = null;
 let impactDistance = null;
 let releasePos = null;
 let firstLoop = true;
+let userEditingICs = false;
 
 const loader = new THREE.GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
@@ -120,15 +121,7 @@ function syncFromKnots() {
   document.getElementById('omega').value = omegaDeg.toFixed(2);
 }
 
-document.getElementById('omega').addEventListener('input', syncFromOmega);
-document.getElementById('knots').addEventListener('input', syncFromKnots);
-document.getElementById('r').addEventListener('input', syncFromOmega);
-
-advancedToggle.addEventListener('click', () => {
-  advancedDiv.style.display = advancedDiv.style.display === 'block' ? 'none' : 'block';
-});
-
-function setSteadyStateInitial() {
+function setSteadyStateInitial(silent = true) {
   const r = parseFloat(document.getElementById('r').value) || 150;
   const omegaDeg = parseFloat(document.getElementById('omega').value) || 0;
   const omega = omegaDeg * Math.PI / 180;
@@ -159,10 +152,41 @@ function setSteadyStateInitial() {
   document.getElementById('vy0').value = vy0.toFixed(2);
   document.getElementById('vz0').value = vz0.toFixed(2);
 
-  statusEl.textContent = `Steady-state: φ=${(phi*180/Math.PI).toFixed(1)}°, R_bob=${R_bob.toFixed(1)} m`;
+  if (!silent) {
+    statusEl.textContent = `Steady-state: φ=${(phi*180/Math.PI).toFixed(1)}°, R_bob=${R_bob.toFixed(1)} m`;
+  }
 }
 
-setSteadyBtn.addEventListener('click', setSteadyStateInitial);
+// Auto-apply steady-state when main parameters change
+function onMainParamChange() {
+  if (!userEditingICs) {
+    setSteadyStateInitial(true);
+  }
+}
+
+document.getElementById('omega').addEventListener('input', () => { syncFromOmega(); onMainParamChange(); });
+document.getElementById('knots').addEventListener('input', () => { syncFromKnots(); onMainParamChange(); });
+document.getElementById('r').addEventListener('input', () => { syncFromOmega(); onMainParamChange(); });
+document.getElementById('rz').addEventListener('input', onMainParamChange);
+document.getElementById('length').addEventListener('input', onMainParamChange);
+document.getElementById('g').addEventListener('input', onMainParamChange);
+
+// Mark when user is explicitly editing the IC fields
+['x0','y0','z0','vx0','vy0','vz0'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('focus', () => { userEditingICs = true; });
+  el.addEventListener('input', () => { userEditingICs = true; });
+  el.addEventListener('blur', () => { userEditingICs = false; });
+});
+
+advancedToggle.addEventListener('click', () => {
+  advancedDiv.style.display = advancedDiv.style.display === 'block' ? 'none' : 'block';
+});
+
+setSteadyBtn.addEventListener('click', () => {
+  userEditingICs = false;
+  setSteadyStateInitial(false);
+});
 
 function loadModels() {
   loader.load('/static/aircraft.glb', (gltf) => {
@@ -263,6 +287,7 @@ function initThree() {
     window.addEventListener('resize', onResize);
     animate();
     syncFromKnots();
+    setSteadyStateInitial(true);
   } catch (e) {
     statusEl.textContent = 'WebGL init failed: ' + e.message;
     console.error(e);
