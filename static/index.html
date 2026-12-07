@@ -2,29 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Spinning Pivot Pendulum Simulator</title>
+<title>SPINNING PIVOT</title>
 <style>
-body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; display: flex; height: 100vh; }
-#controls { width: 380px; padding: 16px; background: #1a1a1a; overflow-y: auto; border-right: 1px solid #333; }
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;700&display=swap');
+body { margin: 0; font-family: 'Rajdhani', sans-serif; background: #050510; color: #0ff; display: flex; height: 100vh; }
+#controls { width: 400px; padding: 16px; background: linear-gradient(180deg, #0a0a20, #050510); overflow-y: auto; border-right: 3px solid #0ff; box-shadow: 0 0 20px #0ff4; }
 #viewport { flex: 1; position: relative; }
 #canvas-container { width: 100%; height: 100%; }
-label { display: block; margin: 8px 0 2px; font-size: 0.9em; }
-.unit { color: #888; font-weight: normal; font-size: 0.85em; }
-input { width: 100%; padding: 6px; box-sizing: border-box; background: #222; color: #eee; border: 1px solid #444; border-radius: 4px; }
-button { margin-top: 12px; padding: 10px 16px; background: #0a7; color: white; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-weight: bold; }
-button:hover { background: #0b8; }
-button:disabled { background: #555; cursor: not-allowed; }
-button.secondary { background: #2a6; margin-top: 6px; }
-button.secondary:hover { background: #3b7; }
-button.danger { background: #a33; margin-top: 6px; }
-button.danger:hover { background: #b44; }
-#status { margin-top: 12px; font-size: 0.85em; color: #aaa; min-height: 3em; }
-#info { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.6); padding: 8px 12px; border-radius: 4px; font-size: 0.9em; pointer-events: none; }
-h1 { font-size: 1.3em; margin: 0 0 12px; }
+label { display: block; margin: 8px 0 2px; font-size: 0.95em; color: #0ff; text-shadow: 0 0 4px #0ff; }
+.unit { color: #f0f; font-weight: normal; font-size: 0.85em; }
+input { width: 100%; padding: 6px; box-sizing: border-box; background: #111; color: #0ff; border: 1px solid #0ff; border-radius: 4px; font-family: inherit; }
+button { margin-top: 12px; padding: 12px 16px; background: #0ff; color: #000; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-weight: 700; font-family: 'Orbitron', sans-serif; letter-spacing: 1px; text-transform: uppercase; box-shadow: 0 0 10px #0ff; }
+button:hover { background: #fff; box-shadow: 0 0 20px #0ff; }
+button:disabled { background: #333; color: #666; box-shadow: none; cursor: not-allowed; }
+button.secondary { background: #f0f; color: #000; box-shadow: 0 0 10px #f0f; }
+button.danger { background: #f33; color: #fff; box-shadow: 0 0 10px #f33; display: none; }
+button.danger:hover { background: #f66; }
+#status { margin-top: 12px; font-size: 0.9em; color: #0ff; min-height: 3em; text-shadow: 0 0 4px #0ff; }
+#info { position: absolute; top: 10px; left: 10px; background: rgba(0,20,40,0.8); padding: 8px 12px; border-radius: 4px; font-size: 0.95em; pointer-events: none; border: 1px solid #0ff; box-shadow: 0 0 10px #0ff; font-family: 'Orbitron', sans-serif; }
+h1 { font-size: 1.6em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; color: #f0f; text-shadow: 0 0 10px #f0f; letter-spacing: 2px; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; }
-.toggle { margin: 10px 0; font-size: 0.9em; }
+.toggle { margin: 10px 0; font-size: 0.95em; }
 .toggle input { width: auto; margin-right: 8px; }
+.advanced { display: none; border-top: 1px dashed #0ff; margin-top: 12px; padding-top: 8px; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -32,56 +33,61 @@ h1 { font-size: 1.3em; margin: 0 0 12px; }
 </head>
 <body>
 <div id="controls">
-  <h1>Spinning Pivot Pendulum</h1>
-  <p style="font-size:0.85em;color:#aaa;">Pivot spins in horizontal circle with optional vertical oscillation. Multi-segment rope. Place aircraft.glb and pj.glb in static/.</p>
-  <label>Pivot radius r <span class="unit">(m)</span></label><input id="r" type="number" step="1" value="100">
-  <label>Angular velocity ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="1" value="60">
-  <label>Groundspeed <span class="unit">(knots)</span></label><input id="knots" type="number" step="1" value="116.6">
+  <h1>SPINNING PIVOT</h1>
+  <p style="font-size:0.85em;color:#0ff;">Aircraft circles. Cable + PJ. Shear to release.</p>
+  <label>Radius r <span class="unit">(m)</span></label><input id="r" type="number" step="1" value="150">
+  <label>Groundspeed <span class="unit">(knots)</span></label><input id="knots" type="number" step="1" value="120">
+  <label>ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="0.1" value="23.58">
   <label>Rope length l <span class="unit">(m)</span></label><input id="length" type="number" step="0.1" value="182.88">
-  <label>Number of segments <span class="unit">(≥5)</span></label><input id="num_segments" type="number" step="1" min="5" value="5">
+  <label>Segments <span class="unit">(≥5)</span></label><input id="num_segments" type="number" step="1" min="5" value="5">
   <label>Gravity g <span class="unit">(m/s²)</span></label><input id="g" type="number" step="0.01" value="9.81">
   <label>Mass m <span class="unit">(kg)</span></label><input id="mass" type="number" step="1" value="90">
-  <label>Spring stiffness k <span class="unit">(N/m)</span></label><input id="stiffness" type="number" step="1000" value="50000">
+  <label>Stiffness k <span class="unit">(N/m)</span></label><input id="stiffness" type="number" step="1000" value="50000">
   <label>Damping c <span class="unit">(N·s/m)</span></label><input id="damping" type="number" step="100" value="2000">
-  <label>Vertical displacement Rz <span class="unit">(m)</span></label><input id="rz" type="number" step="1" value="0">
-  <label>Vertical period T <span class="unit">(s)</span></label><input id="period" type="number" step="0.5" value="10">
-  <label>Initial mass position (x, y, z) <span class="unit">(m)</span> — clamped to ≤ l from pivot</label>
-  <div class="row"><input id="x0" type="number" step="1" value="100"><input id="y0" type="number" step="1" value="0"><input id="z0" type="number" step="1" value="-182.88"></div>
-  <label>Initial velocity (vx, vy, vz) <span class="unit">(m/s)</span></label>
-  <div class="row"><input id="vx0" type="number" step="0.1" value="0"><input id="vy0" type="number" step="0.1" value="10"><input id="vz0" type="number" step="0.1" value="0"></div>
-  <button id="setSteady" class="secondary">Set Steady-State Initial Conditions</button>
-  <label>Simulation duration <span class="unit">(s)</span></label><input id="t_end" type="number" step="1" value="30">
-  <label>Time points <span class="unit">(count)</span></label><input id="n_points" type="number" step="100" value="1200">
+  <label>Vertical Rz <span class="unit">(m)</span></label><input id="rz" type="number" step="1" value="0">
+  <label>Period T <span class="unit">(s)</span></label><input id="period" type="number" step="0.5" value="10">
+  <button id="advancedToggle" class="secondary">Advanced ICs</button>
+  <div id="advanced" class="advanced">
+    <label>Initial position (x, y, z) <span class="unit">(m)</span></label>
+    <div class="row"><input id="x0" type="number" step="1" value="320.4"><input id="y0" type="number" step="1" value="0"><input id="z0" type="number" step="1" value="-66.4"></div>
+    <label>Initial velocity (vx, vy, vz) <span class="unit">(m/s)</span></label>
+    <div class="row"><input id="vx0" type="number" step="0.1" value="0"><input id="vy0" type="number" step="0.1" value="131.9"><input id="vz0" type="number" step="0.1" value="0"></div>
+    <button id="setSteady" class="secondary">Reset to Steady-State</button>
+  </div>
+  <label>Duration <span class="unit">(s)</span></label><input id="t_end" type="number" step="1" value="30">
+  <label>Time points</label><input id="n_points" type="number" step="100" value="1200">
   <div class="toggle">
     <label><input type="checkbox" id="showTrail" checked> Show path history</label>
   </div>
-  <button id="run">Simulate & Animate</button>
-  <button id="shear" class="danger" disabled>Shear (release at current time)</button>
-  <div id="status">Higher default damping + rigid-rotation intermediate ICs reduce bounce. Adjust c if needed.</div>
+  <button id="run">SIMULATE</button>
+  <button id="shear" class="danger">SHEAR</button>
+  <div id="status">Defaults: 150 m radius @ 120 knots. Steady-state ICs hidden under Advanced.</div>
 </div>
 <div id="viewport">
   <div id="canvas-container"></div>
-  <div id="info">Time: 0.00 s | Dist: - | Status: -</div>
+  <div id="info">READY</div>
 </div>
 <script>
 const KNOTS_TO_MS = 0.514444;
-const GROUND_Z = -200; // simulation z coordinate of the ground plane
+const GROUND_Z = -200;
 const container = document.getElementById('canvas-container');
 const info = document.getElementById('info');
 const statusEl = document.getElementById('status');
 const runBtn = document.getElementById('run');
 const shearBtn = document.getElementById('shear');
 const setSteadyBtn = document.getElementById('setSteady');
+const advancedToggle = document.getElementById('advancedToggle');
+const advancedDiv = document.getElementById('advanced');
 const showTrailCheckbox = document.getElementById('showTrail');
 
 let scene, camera, renderer, controls;
 let aircraftModel = null;
 let pjModel = null;
-let ropeLine, trail;
+let ropeLine, trail, postShearTrail;
 let animationData = null;
 let animStart = 0;
 let playing = false;
-let currentR = 100, currentOmega = 0, currentG = 9.81;
+let currentR = 150, currentOmega = 0, currentG = 9.81;
 let currentPlaybackTime = 0;
 let shearTime = null;
 let impactTime = null;
@@ -90,9 +96,10 @@ let releasePos = null;
 let firstLoop = true;
 
 const loader = new THREE.GLTFLoader();
+const textureLoader = new THREE.TextureLoader();
 
 function syncFromOmega() {
-  const r = parseFloat(document.getElementById('r').value) || 100;
+  const r = parseFloat(document.getElementById('r').value) || 150;
   const omegaDeg = parseFloat(document.getElementById('omega').value) || 0;
   const omegaRad = omegaDeg * Math.PI / 180;
   const v_ms = Math.abs(omegaRad) * r;
@@ -101,7 +108,7 @@ function syncFromOmega() {
 }
 
 function syncFromKnots() {
-  const r = parseFloat(document.getElementById('r').value) || 100;
+  const r = parseFloat(document.getElementById('r').value) || 150;
   const knots = parseFloat(document.getElementById('knots').value) || 0;
   const v_ms = knots * KNOTS_TO_MS;
   const omegaRad = r > 1e-6 ? v_ms / r : 0;
@@ -113,8 +120,12 @@ document.getElementById('omega').addEventListener('input', syncFromOmega);
 document.getElementById('knots').addEventListener('input', syncFromKnots);
 document.getElementById('r').addEventListener('input', syncFromOmega);
 
+advancedToggle.addEventListener('click', () => {
+  advancedDiv.style.display = advancedDiv.style.display === 'block' ? 'none' : 'block';
+});
+
 function setSteadyStateInitial() {
-  const r = parseFloat(document.getElementById('r').value) || 100;
+  const r = parseFloat(document.getElementById('r').value) || 150;
   const omegaDeg = parseFloat(document.getElementById('omega').value) || 0;
   const omega = omegaDeg * Math.PI / 180;
   const length = parseFloat(document.getElementById('length').value) || 182.88;
@@ -144,7 +155,7 @@ function setSteadyStateInitial() {
   document.getElementById('vy0').value = vy0.toFixed(2);
   document.getElementById('vz0').value = vz0.toFixed(2);
 
-  statusEl.textContent = `Steady-state set: bank φ=${(phi*180/Math.PI).toFixed(1)}°, R_bob=${R_bob.toFixed(1)} m, v_bob=${speed.toFixed(1)} m/s`;
+  statusEl.textContent = `Steady-state: φ=${(phi*180/Math.PI).toFixed(1)}°, R_bob=${R_bob.toFixed(1)} m`;
 }
 
 setSteadyBtn.addEventListener('click', setSteadyStateInitial);
@@ -179,7 +190,7 @@ function initThree() {
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 
   camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 1, 16000);
-  camera.position.set(400, 300, 400);
+  camera.position.set(500, 400, 500);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.shadowMap.enabled = true;
@@ -194,16 +205,19 @@ function initThree() {
   dir.castShadow = true;
   scene.add(dir);
 
-  // Extended ground plane
+  // Textured ground
   const groundGeo = new THREE.PlaneGeometry(8000, 8000);
-  const groundMat = new THREE.MeshLambertMaterial({ color: 0x3a5f3a });
+  const groundTex = textureLoader.load('http://www.sketchuptextureclub.com/public/texture/0037-ground-texture-seamless.jpg');
+  groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
+  groundTex.repeat.set(40, 40);
+  const groundMat = new THREE.MeshLambertMaterial({ map: groundTex });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = GROUND_Z; // Three.js y = simulation z
+  ground.position.y = GROUND_Z;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const grid = new THREE.GridHelper(4000, 80, 0x555555, 0x333333);
+  const grid = new THREE.GridHelper(4000, 80, 0x00ffff, 0x003333);
   grid.position.y = GROUND_Z + 0.5;
   scene.add(grid);
   scene.add(new THREE.AxesHelper(50));
@@ -216,10 +230,21 @@ function initThree() {
   trail = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.7 }));
   scene.add(trail);
 
+  const postGeom = new THREE.BufferGeometry();
+  postShearTrail = new THREE.Line(postGeom, new THREE.LineDashedMaterial({
+    color: 0xff00ff,
+    dashSize: 4,
+    gapSize: 2,
+    transparent: true,
+    opacity: 0.9
+  }));
+  postShearTrail.computeLineDistances();
+  scene.add(postShearTrail);
+
   loadModels();
   window.addEventListener('resize', onResize);
   animate();
-  syncFromOmega();
+  syncFromKnots();
 }
 
 function onResize() {
@@ -236,7 +261,6 @@ function animate() {
     const tMax = animationData.times[animationData.times.length - 1];
     let t;
     if (shearTime != null && firstLoop) {
-      // First playthrough after shear starts at shear time
       t = shearTime + elapsed;
       if (t > tMax) {
         t = tMax;
@@ -244,7 +268,6 @@ function animate() {
         animStart = performance.now();
       }
     } else {
-      // Subsequent loops (or no shear) restart from zero
       t = elapsed % (tMax + 0.5);
       if (t > tMax) t = tMax;
     }
@@ -267,10 +290,8 @@ function updateFrame(t) {
   const pz = pP[2] + alpha * (pP2[2] - pP[2]);
 
   let mx, my, mz;
-  // After shear, freeze PJ (and cable) once it reaches the ground
   const sheared = data.params.shear_time != null && t >= data.params.shear_time;
   if (sheared && impactTime != null && t >= impactTime) {
-    // Hold at impact position
     const impIdx = data.times.findIndex(tt => tt >= impactTime);
     const imp = data.mass[Math.max(0, impIdx)];
     mx = imp[0]; my = imp[1]; mz = GROUND_Z;
@@ -303,22 +324,13 @@ function updateFrame(t) {
     if (data.orientations && data.orientations[i]) {
       const o = data.orientations[i];
       // === PJ MODEL ROTATION ===
-      // dir is the orientation vector from the simulation (transformed into Three.js axes).
-      // lookAt makes the model's local +Z point along dir.
-      // If the model is 90 degrees off, apply an extra rotation here, e.g.:
-      //   const extra = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), Math.PI/2);
-      //   pjModel.quaternion.multiply(extra);
-      // or rotate the direction itself before lookAt.
+      // Adjust offset here if needed:
+      // pjModel.rotateX(Math.PI / 2);
       const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
       pjModel.lookAt(pjModel.position.clone().add(dir));
-      // Example offset (uncomment and adjust by trial-and-error):
-      // pjModel.rotateX(Math.PI / 2);
-      // pjModel.rotateY(Math.PI / 2);
-      // pjModel.rotateZ(Math.PI / 2);
     }
   }
 
-  // Rope: only connect to pivot if before shear; freeze after impact
   const ropePts = [];
   if (!sheared) {
     ropePts.push(threePx, threePy, threePz);
@@ -363,11 +375,30 @@ function updateFrame(t) {
     trail.geometry.attributes.position.needsUpdate = true;
   }
 
+  // Post-shear dotted trail
+  if (sheared && data.params.shear_time != null) {
+    const postPos = [];
+    for (let j = 0; j <= i; j++) {
+      if (data.times[j] >= data.params.shear_time) {
+        const m = data.mass[j];
+        postPos.push(m[0], Math.max(m[2], GROUND_Z), -m[1]);
+      }
+    }
+    if (postPos.length) {
+      postShearTrail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(postPos, 3));
+      postShearTrail.geometry.attributes.position.needsUpdate = true;
+      postShearTrail.computeLineDistances();
+      postShearTrail.visible = true;
+    }
+  } else {
+    postShearTrail.visible = false;
+  }
+
   let shearNote = sheared ? ' | SHEARED' : '';
   if (impactDistance != null && sheared && t >= (impactTime || Infinity)) {
-    shearNote += ` | Impact dist: ${impactDistance.toFixed(1)} m`;
+    shearNote += ` | IMPACT ${impactDistance.toFixed(0)} m`;
   }
-  info.textContent = `Time: ${t.toFixed(2)} s | Dist: ${dist.toFixed(1)} m | ${taut ? 'TAUT' : 'SLACK'}${shearNote}`;
+  info.textContent = `T ${t.toFixed(1)}s | ${taut ? 'TAUT' : 'SLACK'}${shearNote}`;
 }
 
 function computeImpact(data) {
@@ -376,11 +407,9 @@ function computeImpact(data) {
   releasePos = null;
   if (!data.params.shear_time) return;
   const st = data.params.shear_time;
-  // Release position = mass position at shear time
   let relIdx = 0;
   while (relIdx < data.times.length - 1 && data.times[relIdx] < st) relIdx++;
   releasePos = data.mass[relIdx];
-  // Find first time after shear where z <= GROUND_Z
   for (let k = relIdx; k < data.times.length; k++) {
     if (data.mass[k][2] <= GROUND_Z) {
       impactTime = data.times[k];
@@ -393,8 +422,8 @@ function computeImpact(data) {
 
 async function runSimulation(withShear = null) {
   runBtn.disabled = true;
-  shearBtn.disabled = true;
-  statusEl.textContent = 'Running simulation...';
+  shearBtn.style.display = 'none';
+  statusEl.textContent = 'SIMULATING...';
   playing = false;
   firstLoop = true;
   const omegaDeg = parseFloat(document.getElementById('omega').value);
@@ -416,7 +445,6 @@ async function runSimulation(withShear = null) {
     document.getElementById('x0').value = x0.toFixed(2);
     document.getElementById('y0').value = y0.toFixed(2);
     document.getElementById('z0').value = z0.toFixed(2);
-    statusEl.textContent = 'Initial position clamped to length l. ';
   }
   const num_segments = Math.max(5, parseInt(document.getElementById('num_segments').value) || 5);
   const rz = parseFloat(document.getElementById('rz').value) || 0;
@@ -450,14 +478,14 @@ async function runSimulation(withShear = null) {
     animationData = await resp.json();
     shearTime = withShear;
     computeImpact(animationData);
-    const shearMsg = withShear != null ? ` Sheared at ${withShear.toFixed(2)} s.` : '';
-    const impactMsg = impactDistance != null ? ` Impact dist ${impactDistance.toFixed(1)} m.` : '';
-    statusEl.textContent = `Done. ${animationData.times.length} frames. ${num_segments} segments.${shearMsg}${impactMsg} Playing...`;
+    const shearMsg = withShear != null ? ` Sheared @ ${withShear.toFixed(1)}s.` : '';
+    const impactMsg = impactDistance != null ? ` Impact ${impactDistance.toFixed(0)}m.` : '';
+    statusEl.textContent = `READY.${shearMsg}${impactMsg}`;
     animStart = performance.now();
     playing = true;
-    shearBtn.disabled = false;
+    shearBtn.style.display = 'block';
   } catch (e) {
-    statusEl.textContent = 'Error: ' + e.message;
+    statusEl.textContent = 'ERROR: ' + e.message;
   }
   runBtn.disabled = false;
 }
@@ -466,7 +494,7 @@ runBtn.addEventListener('click', () => runSimulation(null));
 shearBtn.addEventListener('click', () => {
   if (!playing || !animationData) return;
   const tShear = currentPlaybackTime;
-  statusEl.textContent = `Shearing at t=${tShear.toFixed(2)} s...`;
+  statusEl.textContent = `SHEARING @ ${tShear.toFixed(1)}s...`;
   runSimulation(tShear);
 });
 showTrailCheckbox.addEventListener('change', () => {
