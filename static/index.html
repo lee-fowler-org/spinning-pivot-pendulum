@@ -19,7 +19,7 @@ button.secondary { background: #f0f; color: #000; box-shadow: 0 0 10px #f0f; }
 button.danger { background: #f33; color: #fff; box-shadow: 0 0 10px #f33; display: none; }
 button.danger:hover { background: #f66; }
 #status { margin-top: 12px; font-size: 0.9em; color: #0ff; min-height: 2em; text-shadow: 0 0 4px #0ff; }
-#info { position: absolute; top: 10px; left: 10px; background: rgba(0,20,40,0.8); padding: 8px 12px; border-radius: 4px; font-size: 0.95em; pointer-events: none; border: 1px solid #0ff; box-shadow: 0 0 10px #0ff; font-family: 'Orbitron', sans-serif; }
+#info { position: absolute; top: 10px; left: 10px; background: rgba(0,20,40,0.8); padding: 8px 12px; border-radius: 4px; font-size: 0.95em; pointer-events: none; border: 1px solid #0ff; box-shadow: 0 0 10px #0ff; font-family: 'Orbitron', monospace; white-space: pre; }
 h1 { font-size: 1.8em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; color: #f0f; text-shadow: 0 0 10px #f0f; letter-spacing: 2px; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; }
@@ -97,6 +97,10 @@ let firstLoop = true;
 
 const loader = new THREE.GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
+
+function pad(n, w) {
+  return String(n).padStart(w, ' ');
+}
 
 function syncFromOmega() {
   const r = parseFloat(document.getElementById('r').value) || 150;
@@ -182,6 +186,28 @@ function loadModels() {
   });
 }
 
+function applyGroundTexture(ground) {
+  const urls = [
+    '/static/ground.jpg',
+    'https://www.sketchuptextureclub.com/public/texture/0037-ground-texture-seamless.jpg'
+  ];
+  function tryNext(i) {
+    if (i >= urls.length) return;
+    textureLoader.load(
+      urls[i],
+      (tex) => {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(40, 40);
+        ground.material.map = tex;
+        ground.material.needsUpdate = true;
+      },
+      undefined,
+      () => tryNext(i + 1)
+    );
+  }
+  tryNext(0);
+}
+
 function initThree() {
   try {
     scene = new THREE.Scene();
@@ -213,18 +239,7 @@ function initThree() {
     ground.position.y = GROUND_Z;
     ground.receiveShadow = true;
     scene.add(ground);
-
-    textureLoader.load(
-      'http://www.sketchuptextureclub.com/public/texture/0037-ground-texture-seamless.jpg',
-      (tex) => {
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(40, 40);
-        ground.material.map = tex;
-        ground.material.needsUpdate = true;
-      },
-      undefined,
-      () => { /* keep solid color */ }
-    );
+    applyGroundTexture(ground);
 
     const grid = new THREE.GridHelper(4000, 80, 0x00ffff, 0x003333);
     grid.position.y = GROUND_Z + 0.5;
@@ -247,7 +262,6 @@ function initThree() {
       transparent: true,
       opacity: 0.9
     }));
-    // Do NOT call computeLineDistances on empty geometry
     scene.add(postShearTrail);
 
     loadModels();
@@ -410,11 +424,14 @@ function updateFrame(t) {
     }
   }
 
-  let shearNote = sheared ? ' | SHEARED' : '';
+  // Fixed-width status so the overlay does not jump
+  const timeStr = pad(t.toFixed(1), 5);
+  const stateStr = taut ? 'TAUT ' : 'SLACK';
+  let shearStr = sheared ? ' | SHEARED' : '         ';
   if (impactDistance != null && sheared && t >= (impactTime || Infinity)) {
-    shearNote += ` | IMPACT ${impactDistance.toFixed(0)} m`;
+    shearStr = ` | IMPACT ${pad(impactDistance.toFixed(0), 4)}m`;
   }
-  info.textContent = `T ${t.toFixed(1)}s | ${taut ? 'TAUT' : 'SLACK'}${shearNote}`;
+  info.textContent = `T ${timeStr}s | ${stateStr}${shearStr}`;
 }
 
 function computeImpact(data) {
