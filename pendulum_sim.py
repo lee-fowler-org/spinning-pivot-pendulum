@@ -3,6 +3,7 @@ from scipy.integrate import solve_ivp
 
 # Linear density of 1/4" steel cable: ~0.11 lbs/ft ≈ 0.1637 kg/m
 CABLE_DENSITY_KG_PER_M = 0.11 * 0.45359237 / 0.3048
+GROUND_Z = -200.0
 
 def simulate_spinning_pendulum(
     r: float = 100.0,
@@ -30,6 +31,7 @@ def simulate_spinning_pendulum(
     If shear_time is given, the connection from the pivot to the cable is
     released at that time; the cable + PJ then fly free while remaining
     connected to each other.
+    Ground interaction (normal, friction) and air drag are always active.
     """
     num_segments = max(1, int(num_segments))
     num_inter = max(0, num_segments - 1)
@@ -39,6 +41,12 @@ def simulate_spinning_pendulum(
     mass_inter = total_cable_mass / num_inter if num_inter > 0 else 0.0
 
     omega_z = (2.0 * np.pi / period) if period > 1e-6 else 0.0
+
+    # Ground / aero parameters
+    normal_k = 2e5
+    normal_c = 1500.0
+    mu_friction = 0.6
+    air_drag_coeff = 0.15  # quadratic drag coefficient (N s^2 / m^2)
 
     def pivot_pos(t):
         z = rz * np.cos(omega_z * t) if omega_z != 0 else 0.0
@@ -110,18 +118,39 @@ def simulate_spinning_pendulum(
         forces = [np.zeros(3) for _ in range(n_particles)]
 
         for i in range(n_particles):
-            forces[i] += np.array([0.0, 0.0, -g * (mass_inter if i < num_inter else mass)])
+            m = mass_inter if i < num_inter else mass
+            # Gravity
+            forces[i] += np.array([0.0, 0.0, -g * m])
+
+            # Air drag (quadratic)
+            v = vels[i]
+            spd = np.linalg.norm(v)
+            if spd > 1e-4:
+                forces[i] -= air_drag_coeff * spd * v
+
+            # Ground contact
+            z = poss[i][2]
+            if z < GROUND_Z:
+                penetration = GROUND_Z - z
+                # Normal force (penalty + damping on approach)
+                vz = vels[i][2]
+                fn = normal_k * penetration - normal_c * min(vz, 0.0)
+                forces[i][2] += fn
+
+                # Coulomb friction opposing horizontal velocity
+                vh = vels[i][:2]
+                vh_spd = np.linalg.norm(vh)
+                if vh_spd > 1e-3 and fn > 0:
+                    friction_mag = mu_friction * fn
+                    forces[i][0] -= friction_mag * vh[0] / vh_spd
+                    forces[i][1] -= friction_mag * vh[1] / vh_spd
 
         # Pivot connection is active only before shear_time
         connected = shear_time is None or t < shear_time
 
         if connected:
-            if num_inter == 0:
-                F = get_force(P, P_dot, poss[0], vels[0], rest_len)
-                forces[0] += F
-            else:
-                F = get_force(P, P_dot, poss[0], vels[0], rest_len)
-                forces[0] += F
+            F = get_force(P, P_dot, poss[0], vels[0], rest_len)
+            forces[0] += F
 
         # Inter-particle and last-to-bob connections always remain
         if num_inter > 0:
@@ -204,5 +233,6 @@ def simulate_spinning_pendulum(
             "rz": rz,
             "period": period,
             "shear_time": shear_time,
+            "ground_z": GROUND_Z,
         },
     }
