@@ -206,7 +206,6 @@ function initThree() {
     dir.castShadow = true;
     scene.add(dir);
 
-    // Ground with solid color fallback (texture is optional)
     const groundGeo = new THREE.PlaneGeometry(8000, 8000);
     const groundMat = new THREE.MeshLambertMaterial({ color: 0x3a5f3a });
     const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -215,7 +214,6 @@ function initThree() {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Try texture asynchronously; ignore failures
     textureLoader.load(
       'http://www.sketchuptextureclub.com/public/texture/0037-ground-texture-seamless.jpg',
       (tex) => {
@@ -225,7 +223,7 @@ function initThree() {
         ground.material.needsUpdate = true;
       },
       undefined,
-      () => { /* texture failed, keep solid color */ }
+      () => { /* keep solid color */ }
     );
 
     const grid = new THREE.GridHelper(4000, 80, 0x00ffff, 0x003333);
@@ -249,7 +247,7 @@ function initThree() {
       transparent: true,
       opacity: 0.9
     }));
-    postShearTrail.computeLineDistances();
+    // Do NOT call computeLineDistances on empty geometry
     scene.add(postShearTrail);
 
     loadModels();
@@ -339,9 +337,6 @@ function updateFrame(t) {
     pjModel.position.set(threeMx, threeMy, threeMz);
     if (data.orientations && data.orientations[i]) {
       const o = data.orientations[i];
-      // === PJ MODEL ROTATION ===
-      // Adjust offset here if needed:
-      // pjModel.rotateX(Math.PI / 2);
       const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
       pjModel.lookAt(pjModel.position.clone().add(dir));
     }
