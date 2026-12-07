@@ -61,7 +61,7 @@ h1 { font-size: 1.8em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; co
   </div>
   <button id="run">SIMULATE</button>
   <button id="shear" class="danger">SHEAR</button>
-  <div id="status">Ready. Defaults use steady-state ICs.</div>
+  <div id="status">Ready. Ground contact, friction, and air drag are simulated.</div>
 </div>
 <div id="viewport">
   <div id="canvas-container"></div>
@@ -312,20 +312,14 @@ function updateFrame(t) {
   const py = pP[1] + alpha * (pP2[1] - pP[1]);
   const pz = pP[2] + alpha * (pP2[2] - pP[2]);
 
-  let mx, my, mz;
+  const pM = data.mass[i];
+  const pM2 = data.mass[Math.min(i+1, data.times.length-1)];
+  let mx = pM[0] + alpha * (pM2[0] - pM[0]);
+  let my = pM[1] + alpha * (pM2[1] - pM[1]);
+  let mz = pM[2] + alpha * (pM2[2] - pM[2]);
+  if (mz < GROUND_Z) mz = GROUND_Z;
+
   const sheared = data.params.shear_time != null && t >= data.params.shear_time;
-  if (sheared && impactTime != null && t >= impactTime) {
-    const impIdx = data.times.findIndex(tt => tt >= impactTime);
-    const imp = data.mass[Math.max(0, impIdx)];
-    mx = imp[0]; my = imp[1]; mz = GROUND_Z;
-  } else {
-    const pM = data.mass[i];
-    const pM2 = data.mass[Math.min(i+1, data.times.length-1)];
-    mx = pM[0] + alpha * (pM2[0] - pM[0]);
-    my = pM[1] + alpha * (pM2[1] - pM[1]);
-    mz = pM[2] + alpha * (pM2[2] - pM[2]);
-    if (mz < GROUND_Z) mz = GROUND_Z;
-  }
 
   const threePx = px, threePy = pz, threePz = -py;
   const threeMx = mx, threeMy = mz, threeMz = -my;
@@ -356,21 +350,13 @@ function updateFrame(t) {
     ropePts.push(threePx, threePy, threePz);
   }
   if (data.particles) {
-    const hold = sheared && impactTime != null && t >= impactTime;
     for (let p = 0; p < data.particles.length; p++) {
-      let ix, iy, iz;
-      if (hold) {
-        const impIdx = data.times.findIndex(tt => tt >= impactTime);
-        const pos = data.particles[p][Math.max(0, impIdx)];
-        ix = pos[0]; iy = pos[1]; iz = Math.max(pos[2], GROUND_Z);
-      } else {
-        const posA = data.particles[p][i];
-        const posB = data.particles[p][Math.min(i+1, data.times.length-1)];
-        ix = posA[0] + alpha * (posB[0] - posA[0]);
-        iy = posA[1] + alpha * (posB[1] - posA[1]);
-        iz = posA[2] + alpha * (posB[2] - posA[2]);
-        if (iz < GROUND_Z) iz = GROUND_Z;
-      }
+      const posA = data.particles[p][i];
+      const posB = data.particles[p][Math.min(i+1, data.times.length-1)];
+      let ix = posA[0] + alpha * (posB[0] - posA[0]);
+      let iy = posA[1] + alpha * (posB[1] - posA[1]);
+      let iz = posA[2] + alpha * (posB[2] - posA[2]);
+      if (iz < GROUND_Z) iz = GROUND_Z;
       ropePts.push(ix, iz, -iy);
     }
   } else {
@@ -419,7 +405,6 @@ function updateFrame(t) {
     }
   }
 
-  // Fixed-width monospace status; impact portion in red
   const timeStr = pad(t.toFixed(1), 5);
   const stateStr = taut ? 'TAUT ' : 'SLACK';
   let shearHtml = sheared ? ' | SHEARED' : '         ';
