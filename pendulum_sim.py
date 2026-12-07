@@ -29,8 +29,8 @@ def simulate_spinning_pendulum(
     """
     Multi-segment rope with spinning + vertically oscillating pivot.
     If shear_time is given, the connection from the pivot to the cable is
-    released at that time; the cable + PJ then fly free while remaining
-    connected to each other.
+    released smoothly around that time; the cable + PJ then fly free while
+    remaining connected to each other.
     Ground interaction (normal, friction) and air drag are always active.
     """
     num_segments = max(1, int(num_segments))
@@ -42,11 +42,12 @@ def simulate_spinning_pendulum(
 
     omega_z = (2.0 * np.pi / period) if period > 1e-6 else 0.0
 
-    # Softer ground / aero parameters to keep the stiff solver happy
-    normal_k = 5e4
-    normal_c = 800.0
-    mu_friction = 0.4
-    air_drag_coeff = 0.1
+    # Milder ground / aero parameters
+    normal_k = 2e4
+    normal_c = 500.0
+    mu_friction = 0.3
+    air_drag_coeff = 0.08
+    shear_ramp = 0.25  # seconds over which pivot force fades out
 
     def pivot_pos(t):
         z = rz * np.cos(omega_z * t) if omega_z != 0 else 0.0
@@ -55,6 +56,18 @@ def simulate_spinning_pendulum(
     def pivot_vel(t):
         vz = -rz * omega_z * np.sin(omega_z * t) if omega_z != 0 else 0.0
         return np.array([-r * omega * np.sin(omega * t), r * omega * np.cos(omega * t), vz])
+
+    def shear_factor(t):
+        """1.0 before shear, ramps smoothly to 0.0 after shear_time."""
+        if shear_time is None:
+            return 1.0
+        if t < shear_time:
+            return 1.0
+        if t > shear_time + shear_ramp:
+            return 0.0
+        # smoothstep
+        u = (t - shear_time) / shear_ramp
+        return 1.0 - (3*u*u - 2*u*u*u)
 
     # Clamp initial end position so dist to initial pivot <= length
     P0 = pivot_pos(0.0)
@@ -119,25 +132,20 @@ def simulate_spinning_pendulum(
 
         for i in range(n_particles):
             m = mass_inter if i < num_inter else mass
-            # Gravity
             forces[i] += np.array([0.0, 0.0, -g * m])
 
-            # Air drag (quadratic)
             v = vels[i]
             spd = np.linalg.norm(v)
             if spd > 1e-4:
                 forces[i] -= air_drag_coeff * spd * v
 
-            # Ground contact (smoothed)
             z = poss[i][2]
             if z < GROUND_Z:
                 penetration = GROUND_Z - z
                 vz = vels[i][2]
-                # Soften the normal response slightly near zero penetration
                 fn = normal_k * penetration - normal_c * min(vz, 0.0)
                 forces[i][2] += fn
 
-                # Coulomb friction
                 vh = vels[i][:2]
                 vh_spd = np.linalg.norm(vh)
                 if vh_spd > 1e-2 and fn > 0:
@@ -145,14 +153,12 @@ def simulate_spinning_pendulum(
                     forces[i][0] -= friction_mag * vh[0] / vh_spd
                     forces[i][1] -= friction_mag * vh[1] / vh_spd
 
-        # Pivot connection is active only before shear_time
-        connected = shear_time is None or t < shear_time
-
-        if connected:
+        # Smoothly fade pivot connection
+        sf = shear_factor(t)
+        if sf > 1e-6:
             F = get_force(P, P_dot, poss[0], vels[0], rest_len)
-            forces[0] += F
+            forces[0] += sf * F
 
-        # Inter-particle and last-to-bob connections always remain
         if num_inter > 0:
             for i in range(num_inter - 1):
                 F = get_force(poss[i], vels[i], poss[i+1], vels[i+1], rest_len)
@@ -171,15 +177,16 @@ def simulate_spinning_pendulum(
         return dstate
 
     t_eval = np.linspace(0.0, t_end, n_points)
+    # Radau is often more robust than BDF for this kind of stiffness
     sol = solve_ivp(
         deriv,
         [0.0, t_end],
         state0,
         t_eval=t_eval,
-        method="BDF",
+        method="Radau",
         rtol=1e-3,
-        atol=1e-4,
-        max_step=0.05,
+        atol=1e-3,
+        max_step=0.1,
     )
     if not sol.success:
         raise RuntimeError(f"Integration failed: {sol.message}")
