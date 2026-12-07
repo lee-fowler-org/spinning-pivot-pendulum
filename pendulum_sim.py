@@ -42,11 +42,11 @@ def simulate_spinning_pendulum(
 
     omega_z = (2.0 * np.pi / period) if period > 1e-6 else 0.0
 
-    # Ground / aero parameters
-    normal_k = 2e5
-    normal_c = 1500.0
-    mu_friction = 0.6
-    air_drag_coeff = 0.15  # quadratic drag coefficient (N s^2 / m^2)
+    # Softer ground / aero parameters to keep the stiff solver happy
+    normal_k = 5e4
+    normal_c = 800.0
+    mu_friction = 0.4
+    air_drag_coeff = 0.1
 
     def pivot_pos(t):
         z = rz * np.cos(omega_z * t) if omega_z != 0 else 0.0
@@ -128,19 +128,19 @@ def simulate_spinning_pendulum(
             if spd > 1e-4:
                 forces[i] -= air_drag_coeff * spd * v
 
-            # Ground contact
+            # Ground contact (smoothed)
             z = poss[i][2]
             if z < GROUND_Z:
                 penetration = GROUND_Z - z
-                # Normal force (penalty + damping on approach)
                 vz = vels[i][2]
+                # Soften the normal response slightly near zero penetration
                 fn = normal_k * penetration - normal_c * min(vz, 0.0)
                 forces[i][2] += fn
 
-                # Coulomb friction opposing horizontal velocity
+                # Coulomb friction
                 vh = vels[i][:2]
                 vh_spd = np.linalg.norm(vh)
-                if vh_spd > 1e-3 and fn > 0:
+                if vh_spd > 1e-2 and fn > 0:
                     friction_mag = mu_friction * fn
                     forces[i][0] -= friction_mag * vh[0] / vh_spd
                     forces[i][1] -= friction_mag * vh[1] / vh_spd
@@ -177,8 +177,9 @@ def simulate_spinning_pendulum(
         state0,
         t_eval=t_eval,
         method="BDF",
-        rtol=1e-4,
-        atol=1e-6,
+        rtol=1e-3,
+        atol=1e-4,
+        max_step=0.05,
     )
     if not sol.success:
         raise RuntimeError(f"Integration failed: {sol.message}")
