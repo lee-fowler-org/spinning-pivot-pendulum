@@ -380,6 +380,8 @@ function updateFrame(t) {
       const o = data.orientations[i];
       const dir = new THREE.Vector3(o[0], o[2], -o[1]).normalize();
       pjModel.lookAt(pjModel.position.clone().add(dir));
+      pjModel.rotateX(Math.PI / 2);   // or rotateY / rotateZ
+      pjModel.rotateY(Math.PI);
     }
   }
 
