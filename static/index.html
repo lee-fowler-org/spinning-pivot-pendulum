@@ -95,6 +95,7 @@ let impactDistance = null;
 let releasePos = null;
 let firstLoop = true;
 let userEditingICs = false;
+let shearUsed = false;
 
 const loader = new THREE.GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
@@ -157,7 +158,6 @@ function setSteadyStateInitial(silent = true) {
   }
 }
 
-// Auto-apply steady-state when main parameters change
 function onMainParamChange() {
   if (!userEditingICs) {
     setSteadyStateInitial(true);
@@ -171,7 +171,6 @@ document.getElementById('rz').addEventListener('input', onMainParamChange);
 document.getElementById('length').addEventListener('input', onMainParamChange);
 document.getElementById('g').addEventListener('input', onMainParamChange);
 
-// Mark when user is explicitly editing the IC fields
 ['x0','y0','z0','vx0','vy0','vz0'].forEach(id => {
   const el = document.getElementById(id);
   el.addEventListener('focus', () => { userEditingICs = true; });
@@ -521,7 +520,14 @@ async function runSimulation(withShear = null) {
     statusEl.textContent = `READY.${shearMsg}${impactMsg}`;
     animStart = performance.now();
     playing = true;
-    shearBtn.style.display = 'block';
+    // Show Shear only after a fresh non-shear Simulate
+    if (withShear == null) {
+      shearUsed = false;
+      shearBtn.style.display = 'block';
+    } else {
+      shearUsed = true;
+      shearBtn.style.display = 'none';
+    }
   } catch (e) {
     statusEl.textContent = 'ERROR: ' + e.message;
   }
@@ -530,7 +536,7 @@ async function runSimulation(withShear = null) {
 
 runBtn.addEventListener('click', () => runSimulation(null));
 shearBtn.addEventListener('click', () => {
-  if (!playing || !animationData) return;
+  if (!playing || !animationData || shearUsed) return;
   const tShear = currentPlaybackTime;
   statusEl.textContent = `SHEARING @ ${tShear.toFixed(1)}s...`;
   runSimulation(tShear);
