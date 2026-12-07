@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>SPINNING PIVOT</title>
+<title>Toss a PJ</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;700&display=swap');
 body { margin: 0; font-family: 'Rajdhani', sans-serif; background: #050510; color: #0ff; display: flex; height: 100vh; }
-#controls { width: 400px; padding: 16px; background: linear-gradient(180deg, #0a0a20, #050510); overflow-y: auto; border-right: 3px solid #0ff; box-shadow: 0 0 20px #0ff4; }
+#controls { width: 340px; padding: 16px; background: linear-gradient(180deg, #0a0a20, #050510); overflow-y: auto; border-right: 3px solid #0ff; box-shadow: 0 0 20px #0ff4; }
 #viewport { flex: 1; position: relative; }
 #canvas-container { width: 100%; height: 100%; }
 label { display: block; margin: 8px 0 2px; font-size: 0.95em; color: #0ff; text-shadow: 0 0 4px #0ff; }
@@ -18,9 +18,9 @@ button:disabled { background: #333; color: #666; box-shadow: none; cursor: not-a
 button.secondary { background: #f0f; color: #000; box-shadow: 0 0 10px #f0f; }
 button.danger { background: #f33; color: #fff; box-shadow: 0 0 10px #f33; display: none; }
 button.danger:hover { background: #f66; }
-#status { margin-top: 12px; font-size: 0.9em; color: #0ff; min-height: 3em; text-shadow: 0 0 4px #0ff; }
+#status { margin-top: 12px; font-size: 0.9em; color: #0ff; min-height: 2em; text-shadow: 0 0 4px #0ff; }
 #info { position: absolute; top: 10px; left: 10px; background: rgba(0,20,40,0.8); padding: 8px 12px; border-radius: 4px; font-size: 0.95em; pointer-events: none; border: 1px solid #0ff; box-shadow: 0 0 10px #0ff; font-family: 'Orbitron', sans-serif; }
-h1 { font-size: 1.6em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; color: #f0f; text-shadow: 0 0 10px #f0f; letter-spacing: 2px; }
+h1 { font-size: 1.8em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; color: #f0f; text-shadow: 0 0 10px #f0f; letter-spacing: 2px; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; }
 .toggle { margin: 10px 0; font-size: 0.95em; }
@@ -33,35 +33,35 @@ h1 { font-size: 1.6em; margin: 0 0 12px; font-family: 'Orbitron', sans-serif; co
 </head>
 <body>
 <div id="controls">
-  <h1>SPINNING PIVOT</h1>
-  <p style="font-size:0.85em;color:#0ff;">Aircraft circles. Cable + PJ. Shear to release.</p>
+  <h1>Toss a PJ</h1>
+  <p style="font-size:0.85em;color:#0ff;">Set radius, speed, vertical motion. Hit Simulate.</p>
   <label>Radius r <span class="unit">(m)</span></label><input id="r" type="number" step="1" value="150">
   <label>Groundspeed <span class="unit">(knots)</span></label><input id="knots" type="number" step="1" value="120">
-  <label>ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="0.1" value="23.58">
-  <label>Rope length l <span class="unit">(m)</span></label><input id="length" type="number" step="0.1" value="182.88">
-  <label>Segments <span class="unit">(≥5)</span></label><input id="num_segments" type="number" step="1" min="5" value="5">
-  <label>Gravity g <span class="unit">(m/s²)</span></label><input id="g" type="number" step="0.01" value="9.81">
-  <label>Mass m <span class="unit">(kg)</span></label><input id="mass" type="number" step="1" value="90">
-  <label>Stiffness k <span class="unit">(N/m)</span></label><input id="stiffness" type="number" step="1000" value="50000">
-  <label>Damping c <span class="unit">(N·s/m)</span></label><input id="damping" type="number" step="100" value="2000">
   <label>Vertical Rz <span class="unit">(m)</span></label><input id="rz" type="number" step="1" value="0">
-  <label>Period T <span class="unit">(s)</span></label><input id="period" type="number" step="0.5" value="10">
-  <button id="advancedToggle" class="secondary">Advanced ICs</button>
+  <button id="advancedToggle" class="secondary">Advanced</button>
   <div id="advanced" class="advanced">
+    <label>ω <span class="unit">(deg/s)</span></label><input id="omega" type="number" step="0.1" value="23.58">
+    <label>Rope length l <span class="unit">(m)</span></label><input id="length" type="number" step="0.1" value="182.88">
+    <label>Segments <span class="unit">(≥5)</span></label><input id="num_segments" type="number" step="1" min="5" value="5">
+    <label>Gravity g <span class="unit">(m/s²)</span></label><input id="g" type="number" step="0.01" value="9.81">
+    <label>Mass m <span class="unit">(kg)</span></label><input id="mass" type="number" step="1" value="90">
+    <label>Stiffness k <span class="unit">(N/m)</span></label><input id="stiffness" type="number" step="1000" value="50000">
+    <label>Damping c <span class="unit">(N·s/m)</span></label><input id="damping" type="number" step="100" value="2000">
+    <label>Period T <span class="unit">(s)</span></label><input id="period" type="number" step="0.5" value="10">
     <label>Initial position (x, y, z) <span class="unit">(m)</span></label>
     <div class="row"><input id="x0" type="number" step="1" value="320.4"><input id="y0" type="number" step="1" value="0"><input id="z0" type="number" step="1" value="-66.4"></div>
     <label>Initial velocity (vx, vy, vz) <span class="unit">(m/s)</span></label>
     <div class="row"><input id="vx0" type="number" step="0.1" value="0"><input id="vy0" type="number" step="0.1" value="131.9"><input id="vz0" type="number" step="0.1" value="0"></div>
     <button id="setSteady" class="secondary">Reset to Steady-State</button>
-  </div>
-  <label>Duration <span class="unit">(s)</span></label><input id="t_end" type="number" step="1" value="30">
-  <label>Time points</label><input id="n_points" type="number" step="100" value="1200">
-  <div class="toggle">
-    <label><input type="checkbox" id="showTrail" checked> Show path history</label>
+    <label>Duration <span class="unit">(s)</span></label><input id="t_end" type="number" step="1" value="30">
+    <label>Time points</label><input id="n_points" type="number" step="100" value="1200">
+    <div class="toggle">
+      <label><input type="checkbox" id="showTrail" checked> Show path history</label>
+    </div>
   </div>
   <button id="run">SIMULATE</button>
   <button id="shear" class="danger">SHEAR</button>
-  <div id="status">Defaults: 150 m radius @ 120 knots. Steady-state ICs hidden under Advanced.</div>
+  <div id="status">Ready. Defaults use steady-state ICs.</div>
 </div>
 <div id="viewport">
   <div id="canvas-container"></div>
@@ -183,71 +183,87 @@ function loadModels() {
 }
 
 function initThree() {
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87CEEB);
-  const skyGeo = new THREE.SphereGeometry(8000, 32, 32);
-  const skyMat = new THREE.MeshBasicMaterial({ color: 0x87CEEB, side: THREE.BackSide, depthWrite: false });
-  scene.add(new THREE.Mesh(skyGeo, skyMat));
+  try {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    const skyGeo = new THREE.SphereGeometry(8000, 32, 32);
+    const skyMat = new THREE.MeshBasicMaterial({ color: 0x87CEEB, side: THREE.BackSide, depthWrite: false });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-  camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 1, 16000);
-  camera.position.set(500, 400, 500);
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(container.clientWidth, container.clientHeight);
-  renderer.shadowMap.enabled = true;
-  container.appendChild(renderer.domElement);
-  controls = new THREE.OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.target.set(0, -50, 0);
+    camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 1, 16000);
+    camera.position.set(500, 400, 500);
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, -50, 0);
 
-  scene.add(new THREE.AmbientLight(0x666666));
-  const dir = new THREE.DirectionalLight(0xffffff, 0.9);
-  dir.position.set(200, 500, 300);
-  dir.castShadow = true;
-  scene.add(dir);
+    scene.add(new THREE.AmbientLight(0x666666));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    dir.position.set(200, 500, 300);
+    dir.castShadow = true;
+    scene.add(dir);
 
-  // Textured ground
-  const groundGeo = new THREE.PlaneGeometry(8000, 8000);
-  const groundTex = textureLoader.load('http://www.sketchuptextureclub.com/public/texture/0037-ground-texture-seamless.jpg');
-  groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
-  groundTex.repeat.set(40, 40);
-  const groundMat = new THREE.MeshLambertMaterial({ map: groundTex });
-  const ground = new THREE.Mesh(groundGeo, groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = GROUND_Z;
-  ground.receiveShadow = true;
-  scene.add(ground);
+    // Ground with solid color fallback (texture is optional)
+    const groundGeo = new THREE.PlaneGeometry(8000, 8000);
+    const groundMat = new THREE.MeshLambertMaterial({ color: 0x3a5f3a });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = GROUND_Z;
+    ground.receiveShadow = true;
+    scene.add(ground);
 
-  const grid = new THREE.GridHelper(4000, 80, 0x00ffff, 0x003333);
-  grid.position.y = GROUND_Z + 0.5;
-  scene.add(grid);
-  scene.add(new THREE.AxesHelper(50));
+    // Try texture asynchronously; ignore failures
+    textureLoader.load(
+      'http://www.sketchuptextureclub.com/public/texture/0037-ground-texture-seamless.jpg',
+      (tex) => {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(40, 40);
+        ground.material.map = tex;
+        ground.material.needsUpdate = true;
+      },
+      undefined,
+      () => { /* texture failed, keep solid color */ }
+    );
 
-  const ropeGeom = new THREE.BufferGeometry();
-  ropeLine = new THREE.Line(ropeGeom, new THREE.LineBasicMaterial({ color: 0xaaaaaa }));
-  scene.add(ropeLine);
+    const grid = new THREE.GridHelper(4000, 80, 0x00ffff, 0x003333);
+    grid.position.y = GROUND_Z + 0.5;
+    scene.add(grid);
+    scene.add(new THREE.AxesHelper(50));
 
-  const trailGeom = new THREE.BufferGeometry();
-  trail = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.7 }));
-  scene.add(trail);
+    const ropeGeom = new THREE.BufferGeometry();
+    ropeLine = new THREE.Line(ropeGeom, new THREE.LineBasicMaterial({ color: 0xaaaaaa }));
+    scene.add(ropeLine);
 
-  const postGeom = new THREE.BufferGeometry();
-  postShearTrail = new THREE.Line(postGeom, new THREE.LineDashedMaterial({
-    color: 0xff00ff,
-    dashSize: 4,
-    gapSize: 2,
-    transparent: true,
-    opacity: 0.9
-  }));
-  postShearTrail.computeLineDistances();
-  scene.add(postShearTrail);
+    const trailGeom = new THREE.BufferGeometry();
+    trail = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.7 }));
+    scene.add(trail);
 
-  loadModels();
-  window.addEventListener('resize', onResize);
-  animate();
-  syncFromKnots();
+    const postGeom = new THREE.BufferGeometry();
+    postShearTrail = new THREE.Line(postGeom, new THREE.LineDashedMaterial({
+      color: 0xff00ff,
+      dashSize: 4,
+      gapSize: 2,
+      transparent: true,
+      opacity: 0.9
+    }));
+    postShearTrail.computeLineDistances();
+    scene.add(postShearTrail);
+
+    loadModels();
+    window.addEventListener('resize', onResize);
+    animate();
+    syncFromKnots();
+  } catch (e) {
+    statusEl.textContent = 'WebGL init failed: ' + e.message;
+    console.error(e);
+  }
 }
 
 function onResize() {
+  if (!camera || !renderer) return;
   camera.aspect = container.clientWidth / container.clientHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(container.clientWidth, container.clientHeight);
@@ -255,7 +271,7 @@ function onResize() {
 
 function animate() {
   requestAnimationFrame(animate);
-  controls.update();
+  if (controls) controls.update();
   if (playing && animationData) {
     const elapsed = (performance.now() - animStart) / 1000;
     const tMax = animationData.times[animationData.times.length - 1];
@@ -274,7 +290,7 @@ function animate() {
     currentPlaybackTime = t;
     updateFrame(t);
   }
-  renderer.render(scene, camera);
+  if (renderer && scene && camera) renderer.render(scene, camera);
 }
 
 function updateFrame(t) {
@@ -356,42 +372,47 @@ function updateFrame(t) {
   } else {
     ropePts.push(threeMx, threeMy, threeMz);
   }
-  ropeLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ropePts, 3));
-  ropeLine.geometry.attributes.position.needsUpdate = true;
-  ropeLine.geometry.computeBoundingSphere();
+  if (ropeLine) {
+    ropeLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ropePts, 3));
+    ropeLine.geometry.attributes.position.needsUpdate = true;
+    ropeLine.geometry.computeBoundingSphere();
+  }
 
   const dist = Math.hypot(mx - px, my - py, mz - pz);
   const taut = !sheared && dist > data.params.length * 0.99;
-  ropeLine.material.color.set(taut ? 0xffaa00 : 0x888888);
+  if (ropeLine) ropeLine.material.color.set(taut ? 0xffaa00 : 0x888888);
 
-  trail.visible = showTrailCheckbox.checked;
-  if (trail.visible) {
-    const trailPos = [];
-    for (let j = 0; j <= i; j++) {
-      const m = data.mass[j];
-      trailPos.push(m[0], Math.max(m[2], GROUND_Z), -m[1]);
+  if (trail) {
+    trail.visible = showTrailCheckbox.checked;
+    if (trail.visible) {
+      const trailPos = [];
+      for (let j = 0; j <= i; j++) {
+        const m = data.mass[j];
+        trailPos.push(m[0], Math.max(m[2], GROUND_Z), -m[1]);
+      }
+      trail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(trailPos, 3));
+      trail.geometry.attributes.position.needsUpdate = true;
     }
-    trail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(trailPos, 3));
-    trail.geometry.attributes.position.needsUpdate = true;
   }
 
-  // Post-shear dotted trail
-  if (sheared && data.params.shear_time != null) {
-    const postPos = [];
-    for (let j = 0; j <= i; j++) {
-      if (data.times[j] >= data.params.shear_time) {
-        const m = data.mass[j];
-        postPos.push(m[0], Math.max(m[2], GROUND_Z), -m[1]);
+  if (postShearTrail) {
+    if (sheared && data.params.shear_time != null) {
+      const postPos = [];
+      for (let j = 0; j <= i; j++) {
+        if (data.times[j] >= data.params.shear_time) {
+          const m = data.mass[j];
+          postPos.push(m[0], Math.max(m[2], GROUND_Z), -m[1]);
+        }
       }
+      if (postPos.length) {
+        postShearTrail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(postPos, 3));
+        postShearTrail.geometry.attributes.position.needsUpdate = true;
+        postShearTrail.computeLineDistances();
+        postShearTrail.visible = true;
+      }
+    } else {
+      postShearTrail.visible = false;
     }
-    if (postPos.length) {
-      postShearTrail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(postPos, 3));
-      postShearTrail.geometry.attributes.position.needsUpdate = true;
-      postShearTrail.computeLineDistances();
-      postShearTrail.visible = true;
-    }
-  } else {
-    postShearTrail.visible = false;
   }
 
   let shearNote = sheared ? ' | SHEARED' : '';
