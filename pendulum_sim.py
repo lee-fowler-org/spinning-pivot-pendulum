@@ -32,6 +32,7 @@ def simulate_spinning_pendulum(
     released smoothly around that time; the cable + PJ then fly free while
     remaining connected to each other.
     Ground interaction (normal, friction) and air drag are always active.
+    Cable segments have lower ground friction than the PJ (less contact area).
     """
     num_segments = max(1, int(num_segments))
     num_inter = max(0, num_segments - 1)
@@ -45,7 +46,8 @@ def simulate_spinning_pendulum(
     # Milder ground / aero parameters
     normal_k = 1.5e4
     normal_c = 600.0
-    mu_friction = 0.7          # higher for body-like settling
+    mu_pj = 0.7            # body-like friction for the PJ
+    mu_cable = 0.12        # much lower for thin cable segments
     air_drag_coeff = 0.02
     friction_smooth = 0.5
     shear_ramp = 0.3
@@ -144,12 +146,13 @@ def simulate_spinning_pendulum(
                 fn = normal_k * penetration - normal_c * min(vz, 0.0)
                 forces[i][2] += fn
 
-                # Smoothed friction: Coulomb at high speed, viscous near zero
+                # Lower friction on cable segments than on the PJ
+                mu = mu_pj if i == n_particles - 1 else mu_cable
                 vh = vels[i][:2]
                 vh_spd = np.linalg.norm(vh)
                 if fn > 0 and vh_spd > 1e-6:
                     smooth = np.tanh(vh_spd / friction_smooth)
-                    friction_mag = mu_friction * fn * smooth
+                    friction_mag = mu * fn * smooth
                     forces[i][0] -= friction_mag * vh[0] / vh_spd
                     forces[i][1] -= friction_mag * vh[1] / vh_spd
 
