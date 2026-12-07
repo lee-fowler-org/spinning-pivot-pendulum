@@ -6,7 +6,7 @@ from typing import Optional
 import uvicorn
 from pendulum_sim import simulate_spinning_pendulum
 
-app = FastAPI(title="Spinning Pivot Pendulum Simulator")
+app = FastAPI(title="Toss a PJ")
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -34,6 +34,14 @@ class SimParams(BaseModel):
 @app.get("/")
 async def root():
     return FileResponse("static/index.html")
+
+@app.get("/sw.js")
+async def service_worker():
+    return FileResponse("static/sw.js", media_type="application/javascript")
+
+@app.get("/manifest.json")
+async def manifest():
+    return FileResponse("static/manifest.json", media_type="application/manifest+json")
 
 @app.post("/simulate")
 async def simulate(params: SimParams):
