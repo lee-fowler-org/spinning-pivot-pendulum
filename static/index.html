@@ -96,6 +96,7 @@ let releasePos = null;
 let firstLoop = true;
 let userEditingICs = false;
 let shearUsed = false;
+let lastTarget = new THREE.Vector3(0, -50, 0);
 
 const loader = new THREE.GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
@@ -247,7 +248,7 @@ function initThree() {
     container.appendChild(renderer.domElement);
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.target.set(0, -50, 0);
+    controls.target.copy(lastTarget);
 
     scene.add(new THREE.AmbientLight(0x666666));
     const dir = new THREE.DirectionalLight(0xffffff, 0.9);
@@ -347,6 +348,15 @@ function updateFrame(t) {
 
   const threePx = px, threePy = pz, threePz = -py;
   const threeMx = mx, threeMy = mz, threeMz = -my;
+
+  // Keep the view centered on the PJ
+  if (controls) {
+    const newTarget = new THREE.Vector3(threeMx, threeMy, threeMz);
+    const delta = newTarget.clone().sub(lastTarget);
+    camera.position.add(delta);
+    controls.target.copy(newTarget);
+    lastTarget.copy(newTarget);
+  }
 
   if (aircraftModel) {
     aircraftModel.position.set(threePx, threePy, threePz);
@@ -520,7 +530,6 @@ async function runSimulation(withShear = null) {
     statusEl.textContent = `READY.${shearMsg}${impactMsg}`;
     animStart = performance.now();
     playing = true;
-    // Show Shear only after a fresh non-shear Simulate
     if (withShear == null) {
       shearUsed = false;
       shearBtn.style.display = 'block';
