@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <title>Toss a PJ</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;700&display=swap');
 body { margin: 0; font-family: 'Rajdhani', sans-serif; background: #050510; color: #0ff; display: flex; height: 100vh; }
@@ -553,6 +557,14 @@ shearBtn.addEventListener('click', () => {
 showTrailCheckbox.addEventListener('change', () => {
   if (trail) trail.visible = showTrailCheckbox.checked;
 });
+
+// Register service worker for PWA installability
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
 initThree();
 </script>
 </body>
