@@ -45,9 +45,9 @@ def simulate_spinning_pendulum(
     # Milder ground / aero parameters
     normal_k = 1.5e4
     normal_c = 600.0
-    mu_friction = 0.25
-    air_drag_coeff = 0.02          # reduced
-    friction_smooth = 0.5          # m/s scale for smoothing Coulomb
+    mu_friction = 0.7          # higher for body-like settling
+    air_drag_coeff = 0.02
+    friction_smooth = 0.5
     shear_ramp = 0.3
 
     def pivot_pos(t):
@@ -148,7 +148,6 @@ def simulate_spinning_pendulum(
                 vh = vels[i][:2]
                 vh_spd = np.linalg.norm(vh)
                 if fn > 0 and vh_spd > 1e-6:
-                    # tanh smoothing avoids the discontinuity at v=0
                     smooth = np.tanh(vh_spd / friction_smooth)
                     friction_mag = mu_friction * fn * smooth
                     forces[i][0] -= friction_mag * vh[0] / vh_spd
